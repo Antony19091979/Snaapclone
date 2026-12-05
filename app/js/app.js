@@ -660,10 +660,20 @@
       refreshStories(false);
       return;
     }
+    if (payload.type === 'friend-request') {
+      UI.toast('👋 ' + payload.from.displayName + ' veut t’ajouter en ami !', 'ok');
+      refreshFriends();
+      return;
+    }
     if (payload.type === 'friend-accepted') {
       UI.toast(payload.user.displayName + ' a accepté ton invitation ! 🎉', 'ok');
       refreshFriends();
       refreshStories(false);
+      return;
+    }
+    if (payload.type === 'friend-declined') {
+      UI.toast(payload.user.displayName + ' a refusé ton invitation.');
+      refreshFriends();
       return;
     }
     if (payload.type === 'hello') {

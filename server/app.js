@@ -324,6 +324,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
           existing.status = 'accepted';
           existing.createdAt = Date.now();
           store.persist('friendships');
+          broadcast(existing.requester, { type: 'friend-accepted', user: publicUser(user) });
           return { ok: true, accepted: true, friend: publicUser(target) };
         }
         throw new ApiError(409, 'Demande déjà envoyée.');
@@ -341,6 +342,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
     store.friendships.push(friendship);
     store.persist('friendships');
     log('Demande d’ami : @' + user.username + ' → @' + target.username);
+    broadcast(target.id, { type: 'friend-request', from: publicUser(user) });
     return { ok: true, accepted: false, invitation: { user: publicUser(target), createdAt: friendship.createdAt } };
   };
 
@@ -355,10 +357,12 @@ function createApp({ dataDir, appDir, log = () => {} }) {
       f.status = 'accepted';
       f.createdAt = Date.now();
       store.persist('friendships');
+      broadcast(f.requester, { type: 'friend-accepted', user: publicUser(user) });
       return { ok: true, accepted: true };
     }
     store.friendships = store.friendships.filter((x) => x.id !== f.id);
     store.persist('friendships');
+    broadcast(f.requester, { type: 'friend-declined', user: publicUser(user) });
     return { ok: true, accepted: false };
   };
 
@@ -798,14 +802,6 @@ function createApp({ dataDir, appDir, log = () => {} }) {
         if (method === 'POST' && /^\/api\/chats\/[^/]+$/.test(url.pathname) && result && result.message) {
           notifyMessage(result.message);
         }
-        if (method === 'POST' && url.pathname === '/api/friends/add' && result && result.accepted) {
-          const me = requireUser(req, url).user;
-          const target = store.users.find(
-            (u) => u.username === String(ctx.body.usernameOrCode || '').trim().toLowerCase()
-          );
-          if (target) broadcast(target.id, { type: 'friend-accepted', user: publicUser(me) });
-        }
-
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(result ?? { ok: true }));
         return;
