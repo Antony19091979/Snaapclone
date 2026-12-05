@@ -60,6 +60,11 @@ function buildMenu() {
           accelerator: 'F5',
           click: () => mainWindow && mainWindow.reload(),
         },
+        {
+          label: 'Mode double compte (fenêtre partagée)',
+          accelerator: 'CmdOrCtrl+D',
+          click: () => openDuoWindow(),
+        },
         { type: 'separator' },
         {
           label: 'Ouvrir le dossier des données',
@@ -101,7 +106,7 @@ function buildMenu() {
             dialog.showMessageBox(mainWindow, {
               type: 'info',
               title: 'À propos de Snaap',
-              message: 'Snaap 1.0.0',
+              message: 'Snaap 1.1.0',
               detail:
                 'La messagerie éphémère française.\n\n' +
                 'Snaps, stories et discussions — tes souvenirs disparaissent, pas tes amis. 💛\n\n' +
@@ -116,8 +121,47 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+let duoWindow = null;
+let currentPort = 0;
+
+function openDuoWindow() {
+  if (!currentPort) return;
+  if (duoWindow && !duoWindow.isDestroyed()) {
+    if (duoWindow.isMinimized()) duoWindow.restore();
+    duoWindow.focus();
+    return;
+  }
+  duoWindow = new BrowserWindow({
+    width: 1360,
+    height: 880,
+    minWidth: 760,
+    minHeight: 560,
+    show: false,
+    backgroundColor: '#0b0d12',
+    title: 'Snaap — Mode double compte',
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: true,
+      preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: [`--snaap-port=${currentPort}`],
+    },
+  });
+  duoWindow.once('ready-to-show', () => {
+    duoWindow.maximize();
+    duoWindow.show();
+  });
+  duoWindow.on('closed', () => {
+    duoWindow = null;
+  });
+  duoWindow.loadURL(`http://127.0.0.1:${currentPort}/duo.html`);
+}
+
 async function createWindow() {
   const port = await startBackend();
+  currentPort = port;
 
   mainWindow = new BrowserWindow({
     width: 1240,
@@ -147,14 +191,17 @@ async function createWindow() {
     mainWindow = null;
   });
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
+  // Navigation interne uniquement ; le reste part dans le navigateur du système
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(`http://127.0.0.1:${port}/`)) event.preventDefault();
   });
 
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    const base = `http://127.0.0.1:${port}/`;
-    if (!url.startsWith(base)) event.preventDefault();
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith(`http://127.0.0.1:${port}/`)) {
+      return { action: 'allow' };
+    }
+    if (/^https?:/i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
   });
 
   await mainWindow.loadURL(`http://127.0.0.1:${port}/`);
@@ -183,6 +230,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', async () => {
+  if (duoWindow && !duoWindow.isDestroyed()) duoWindow.destroy();
   if (wsServer) wsServer.close();
   if (backend) await backend.close();
 });

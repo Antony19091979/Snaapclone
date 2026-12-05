@@ -10,7 +10,28 @@
     return origin;
   }
 
-  const state = { token: localStorage.getItem('snaap.token') || '', user: null, friendCode: '' };
+  // Chaque panneau possède sa propre session : le mode double compte ouvre les
+  // deux panneaux sur la même origine, donc localStorage serait partagé.
+  // Un identifiant de panneau (?panneau=…) suffixe la clé de stockage.
+  const panelId = new URLSearchParams(location.search).get('panneau') || '';
+  const storageKey = 'snaap.token' + (panelId ? '.' + panelId : '');
+
+  // La mémoire de session est prioritaire : elle est propre à chaque iframe.
+  let sessionToken = '';
+  try {
+    sessionToken = sessionStorage.getItem(storageKey) || '';
+  } catch {
+    sessionToken = '';
+  }
+  if (!sessionToken) {
+    try {
+      sessionToken = localStorage.getItem(storageKey) || '';
+    } catch {
+      sessionToken = '';
+    }
+  }
+
+  const state = { token: sessionToken, user: null, friendCode: '', panelId };
 
   class ApiError extends Error {
     constructor(status, message) {
@@ -53,13 +74,31 @@
     state.token = token;
     state.user = user;
     if (friendCode) state.friendCode = friendCode;
-    localStorage.setItem('snaap.token', token);
+    try {
+      sessionStorage.setItem(storageKey, token);
+    } catch {
+      /* stockage indisponible */
+    }
+    try {
+      localStorage.setItem(storageKey, token);
+    } catch {
+      /* stockage indisponible */
+    }
   }
 
   function clearSession() {
     state.token = '';
     state.user = null;
-    localStorage.removeItem('snaap.token');
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch {
+      /* ignore */
+    }
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      /* ignore */
+    }
   }
 
   // --- Temps réel -------------------------------------------------------

@@ -35,7 +35,7 @@ html, body {
   height: 100%;
   background: var(--fond);
   color: var(--texte);
-  font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+  font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, -apple-system, "Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji", sans-serif;
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
@@ -218,7 +218,7 @@ img, video { max-width: 100%; }
 .auth-brand { display: flex; align-items: center; gap: 16px; margin-bottom: 26px; }
 .brand-logo { border-radius: 16px; filter: drop-shadow(0 8px 22px rgba(255, 252, 0, 0.18)); flex: none; }
 .auth-brand h1 {
-  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   font-size: 34px;
   letter-spacing: -0.5px;
   line-height: 1;
@@ -468,7 +468,7 @@ img, video { max-width: 100%; }
 .camera-empty { text-align: center; max-width: 470px; padding: 24px; }
 .hero-logo { border-radius: 24px; margin-bottom: 18px; filter: drop-shadow(0 16px 40px rgba(255, 252, 0, 0.16)); }
 .camera-empty h2 {
-  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   font-size: 28px;
   letter-spacing: -0.4px;
   margin-bottom: 10px;
@@ -601,7 +601,7 @@ img, video { max-width: 100%; }
   padding: 20px 20px 12px;
 }
 .pane-head h2 {
-  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   font-size: 24px;
   letter-spacing: -0.3px;
 }
@@ -789,7 +789,7 @@ img, video { max-width: 100%; }
 .view-stories { flex-direction: column; padding: 24px 26px; gap: 20px; overflow-y: auto; }
 .view-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .view-head h2 {
-  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   font-size: 27px;
   letter-spacing: -0.4px;
   margin-bottom: 4px;
@@ -1001,7 +1001,7 @@ img, video { max-width: 100%; }
 .snap-caption {
   z-index: 3;
   position: absolute;
-  bottom: 84px;
+  bottom: 150px;
   left: 50%;
   transform: translateX(-50%);
   max-width: 82%;
@@ -1058,7 +1058,7 @@ img, video { max-width: 100%; }
 }
 .modal-head { gap: 10px; }
 .modal-head h3 {
-  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   font-size: 20px;
   flex: 1;
 }
@@ -1226,3 +1226,117 @@ img, video { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
+
+/* Message de secours sous les boutons de la caméra */
+.camera-fallback-note {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--texte-faible);
+  background: rgba(255, 252, 0, 0.06);
+  border: 1px dashed rgba(255, 252, 0, 0.28);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
+
+/* ============================ MODE DUO (panneaux étroits) ============================ */
+
+/* Dans un panneau Duo, l'interface doit tenir dans ~600 px de large. */
+body.is-duo-pane .app {
+  grid-template-columns: 68px 1fr;
+}
+body.is-duo-pane .sidebar {
+  padding: 12px 8px 8px;
+  gap: 10px;
+}
+body.is-duo-pane .me-meta,
+body.is-duo-pane .sidebar-friends,
+body.is-duo-pane .nav-item span:not(.nav-ico),
+body.is-duo-pane .nav-item .badge,
+body.is-duo-pane .sidebar-foot span:not(.status-dot),
+body.is-duo-pane #btn-settings {
+  display: none;
+}
+body.is-duo-pane .sidebar-head { justify-content: center; padding: 0; }
+body.is-duo-pane .nav-item { justify-content: center; padding: 12px 0; }
+body.is-duo-pane .me-avatar { width: 38px; height: 38px; font-size: 19px; }
+
+/* Discussions : la liste occupe le panneau, la conversation s'ouvre par-dessus */
+body.is-duo-pane .pane-list { width: 100%; border-right: none; }
+body.is-duo-pane .pane-chat {
+  position: absolute;
+  inset: 0;
+  background: var(--fond);
+  transform: translateX(100%);
+  transition: transform var(--transition);
+}
+body.is-duo-pane .view-chats.chat-open .pane-chat { transform: none; }
+body.is-duo-pane .view-chats.chat-open .pane-list { visibility: hidden; }
+body.is-duo-pane .back-btn { display: inline-flex; }
+
+/* Vues : marges réduites, avec de la place sous l'étiquette du panneau */
+body.is-duo-pane .view-camera { padding: 34px 12px 12px; gap: 10px; }
+body.is-duo-pane .view-stories,
+body.is-duo-pane .view-friends { padding: 40px 14px 16px; }
+body.is-duo-pane .pane-head { padding-top: 40px; }
+body.is-duo-pane .view-head h2,
+body.is-duo-pane .pane-head h2 { font-size: 20px; }
+body.is-duo-pane .camera-empty { max-width: 340px; }
+body.is-duo-pane .camera-empty h2 { font-size: 21px; }
+body.is-duo-pane .camera-empty p { font-size: 13px; }
+body.is-duo-pane .hero-logo { width: 74px; height: 74px; }
+body.is-duo-pane .camera-toolbar { bottom: 16px; gap: 26px; }
+body.is-duo-pane .shutter { width: 62px; height: 62px; }
+body.is-duo-pane .round-btn { width: 40px; height: 40px; font-size: 16px; }
+body.is-duo-pane .camera-topbar { top: 10px; left: 10px; right: 10px; gap: 6px; }
+body.is-duo-pane .pill { padding: 5px 9px; font-size: 11.5px; }
+body.is-duo-pane .camera-caption { flex-wrap: wrap; }
+body.is-duo-pane .caption-actions { width: 100%; justify-content: flex-end; }
+body.is-duo-pane .stories-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+body.is-duo-pane .friend-columns { grid-template-columns: 1fr; }
+body.is-duo-pane .friend-col { max-height: 40vh; }
+body.is-duo-pane .add-friend { max-width: none; }
+body.is-duo-pane .modal { width: calc(100vw - 24px); max-height: 88vh; }
+body.is-duo-pane .snap-top { padding: 12px 12px 22px; }
+body.is-duo-pane .chat-body { padding: 14px 12px 10px; }
+body.is-duo-pane .msg { max-width: 84%; }
+body.is-duo-pane .auth-card { padding: 22px 20px 18px; border-radius: 22px; }
+body.is-duo-pane .auth-brand h1 { font-size: 27px; }
+body.is-duo-pane .brand-logo { width: 44px; height: 44px; }
+body.is-duo-pane .tagline { font-size: 12px; }
+body.is-duo-pane .auth-legal { display: none; }
+
+
+/* ============================ ACCÈS AU MODE DUO ============================ */
+
+.duo-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--texte-doux);
+  border: 1px solid var(--bordure);
+  background: linear-gradient(135deg, rgba(255, 252, 0, 0.07), rgba(167, 139, 250, 0.09));
+  border-radius: var(--rayon-sm);
+  padding: 9px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+.duo-link:hover {
+  color: var(--texte);
+  border-color: rgba(255, 252, 0, 0.35);
+  background: linear-gradient(135deg, rgba(255, 252, 0, 0.12), rgba(167, 139, 250, 0.14));
+}
+.duo-link-ico { font-size: 16px; color: var(--jaune); line-height: 1; }
+
+body.is-duo-pane .duo-link { display: none; }
+
+.auth-duo {
+  display: inline-block;
+  color: var(--jaune);
+  font-weight: 600;
+  text-decoration: none;
+  margin-bottom: 6px;
+}
+.auth-duo:hover { text-decoration: underline; }

@@ -65,24 +65,29 @@ jobs:
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: Snaap 1.0.0 — Windows 11
+          tag_name: v1.1.0
+          name: Snaap 1.1.0 — Windows 11
           body: |
-            ## Snaap 1.0.0 — la messagerie éphémère, en français 🇫🇷
+            ## Snaap 1.1.0 — la messagerie éphémère, en français 🇫🇷
 
             ### Quelle version télécharger ?
             | Fichier | Pour qui ? |
             |---|---|
-            | **Snaap-Setup-1.0.0.exe** | Installation classique : raccourci sur le bureau et dans le menu Démarrer, désinstallation propre. |
-            | **Snaap-Portable-1.0.0.exe** | Aucune installation. Un seul fichier à lancer. |
+            | **Snaap-Setup-1.1.0.exe** | Installation classique : raccourci sur le bureau et dans le menu Démarrer, désinstallation propre. |
+            | **Snaap-Portable-1.1.0.exe** | Aucune installation. Un seul fichier à lancer. |
 
             ### Fonctionnalités
             - 📸 **Snaps** : photo, légende, durée d'affichage — ils s'effacent après lecture
             - ✨ **Stories** : publiées pour tes amis, visibles 24 h
             - 💬 **Discussions** : messages qui disparaissent après 24 h, indicateur « écrit… »
             - 👥 **Amis** : recherche par pseudo ou par code ami, demandes à accepter
-            - 🤖 **Caméra** : webcam, minuteur, filtres, import d'image, flash
+            - 🤖 **Caméra** : aperçu webcam affiché en direct, minuteur, filtres, import d'image, flash
+            - 🪟 **Mode Duo** : deux comptes côte à côte dans la même fenêtre, séparateur déplaçable
             - 🔒 **100 % local** : tout reste sur ton ordinateur, aucun serveur externe
+
+            ### Nouveautés de la 1.1.0
+            - Correctif caméra : l'aperçu vidéo s'affiche maintenant vraiment dès l'activation.
+            - Mode Duo : deux sessions indépendantes dans une seule fenêtre, partagée en deux.
 
             > Windows 11 peut afficher un avertissement SmartScreen car l'application n'est pas signée par un certificat payant.
             > Clique sur **Informations complémentaires → Exécuter quand même**.

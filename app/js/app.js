@@ -55,7 +55,7 @@
   }
 
   async function init() {
-    $('#auth-version').textContent = 'v1.0.0';
+    $('#auth-version').textContent = 'v1.1.0';
     bindAuth();
     bindNavigation();
     bindCameraView();
@@ -66,6 +66,8 @@
     bindOverlay();
 
     API.onEvent(handleRealtime);
+    if (API.state.panelId) document.body.classList.add('is-duo-pane');
+    if (!API.state.token) announceToDuo('');
 
     if (API.state.token) {
       try {
@@ -174,6 +176,20 @@
     $('#me-username').textContent = '@' + user.username + (user.bio ? ' · ' + user.bio : '');
     UI.applyAvatar($('#me-avatar'), user);
     document.title = 'Snaap — @' + user.username;
+    announceToDuo(user.username);
+  }
+
+  // En mode double compte, prévenir la fenêtre mère du compte actif
+  function announceToDuo(username) {
+    if (window.parent === window || !API.state.panelId) return;
+    try {
+      window.parent.postMessage(
+        { snaapDuo: true, side: API.state.panelId, username: username || '' },
+        window.location.origin
+      );
+    } catch {
+      /* parent inaccessible */
+    }
   }
 
   async function logout() {
@@ -190,6 +206,7 @@
     state.activeChat = null;
     state.friends = [];
     state.chatMessages = [];
+    announceToDuo('');
     showAuth();
     UI.toast('À bientôt sur Snaap ! 👋');
   }
@@ -212,7 +229,17 @@
     state.view = view;
     for (const item of $$('.nav-item')) item.classList.toggle('is-active', item.dataset.view === view);
     for (const section of $$('.view')) section.classList.toggle('is-active', section.id === 'view-' + view);
-    if (view !== 'camera' && Camera.isRunning()) Camera.stop();
+    if (view !== 'camera' && Camera.isRunning()) {
+      Camera.stop();
+      camera.active = false;
+      $('#camera-preview').hidden = true;
+      $('#camera-live').hidden = true;
+      if (!camera.captured) {
+        $('#camera-empty').hidden = false;
+        $('#camera-toolbar').hidden = true;
+        $('#camera-topbar').hidden = true;
+      }
+    }
 
     if (view === 'chats') await refreshFriends({ keepChat: true });
     if (view === 'stories') await refreshStories();
@@ -273,11 +300,15 @@
     try {
       await Camera.start();
       camera.active = true;
+      // Le conteneur d'aperçu doit être visible, sinon la vidéo reste masquée
+      $('#camera-preview').hidden = false;
       $('#camera-empty').hidden = true;
       $('#camera-photo').hidden = true;
+      $('#camera-photo').removeAttribute('src');
       $('#camera-live').hidden = false;
       $('#camera-toolbar').hidden = false;
       $('#camera-topbar').hidden = false;
+      $('#camera-caption').hidden = true;
     } catch (error) {
       const name = (error && error.name) || '';
       const message =
@@ -287,11 +318,31 @@
             ? "Aucune caméra détectée. Tu peux importer une image à la place."
             : "Impossible d'accéder à la caméra. Tu peux importer une image à la place.";
       UI.toast(message, 'err');
-      // L'utilisateur peut toujours importer une image
+      // La caméra n'est pas disponible : on laisse l'import d'image accessible
+      camera.active = false;
+      $('#camera-preview').hidden = true;
       $('#camera-empty').hidden = false;
-      $('#camera-toolbar').hidden = false;
-      $('#camera-topbar').hidden = false;
+      $('#camera-toolbar').hidden = true;
+      $('#camera-topbar').hidden = true;
+      cameraFallbackMessage();
     }
+  }
+
+  // Propose clairement le secours « importer une image » quand la caméra échoue
+  function cameraFallbackMessage() {
+    const el = $('#camera-empty');
+    if (!el) return;
+    let note = $('#camera-fallback-note');
+    if (!note) {
+      note = document.createElement('p');
+      note.id = 'camera-fallback-note';
+      note.className = 'camera-fallback-note';
+      note.textContent = 'Caméra indisponible ? Tu peux importer une image ou glisser-déposer une photo ici.';
+      const actions = el.querySelector('.camera-actions');
+      if (actions) actions.insertAdjacentElement('afterend', note);
+      else el.appendChild(note);
+    }
+    note.hidden = false;
   }
 
   async function onImportFile(event) {
@@ -337,6 +388,14 @@
     Camera.stop();
     camera.active = false;
     camera.captured = dataUrl;
+    // Si l'import vient d'ailleurs (glisser-déposer, autre vue), on revient
+    // sur l'appareil photo pour montrer la capture et le bouton « Envoyer ».
+    if (state.view !== 'camera' || !$('#view-camera').classList.contains('is-active')) {
+      for (const item of $$('.nav-item')) item.classList.toggle('is-active', item.dataset.view === 'camera');
+      for (const section of $$('.view')) section.classList.toggle('is-active', section.id === 'view-camera');
+      state.view = 'camera';
+    }
+    $('#camera-preview').hidden = false;
     $('#camera-live').hidden = true;
     const photo = $('#camera-photo');
     photo.src = dataUrl;
@@ -347,6 +406,8 @@
     $('#camera-caption').hidden = false;
     $('#caption-input').value = '';
     $('#btn-send-snap').disabled = false;
+    const note = $('#camera-fallback-note');
+    if (note) note.hidden = true;
   }
 
   function resetCapture() {
@@ -354,9 +415,8 @@
     $('#camera-photo').hidden = true;
     $('#camera-photo').removeAttribute('src');
     $('#camera-caption').hidden = true;
-    $('#camera-toolbar').hidden = false;
-    $('#camera-topbar').hidden = false;
-    $('#camera-empty').hidden = !!Camera.isRunning();
+    $('#camera-empty').hidden = false;
+    $('#camera-preview').hidden = false;
     activateCamera();
   }
 

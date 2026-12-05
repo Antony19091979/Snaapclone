@@ -7,31 +7,36 @@ Prends un snap, publie une story, discute — et tout disparaît, comme il se do
 
 ## Télécharger
 
-**[⬇️ Télécharger Snaap 1.0.0 pour Windows 11](../../releases/latest)**
+**[⬇️ Télécharger Snaap 1.1.0 pour Windows 11](../../releases/latest)**
 
 Choisis ensuite :
 
 | Fichier | Pour qui ? |
 | --- | --- |
-| `Snaap-Setup-1.0.0.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
-| `Snaap-Portable-1.0.0.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
+| `Snaap-Setup-1.1.0.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
+| `Snaap-Portable-1.1.0.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
 
 > ⚠️ L'application n'est pas signée par un certificat commercial. Au premier lancement, Windows 11 affiche « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 **Le fichier n'est pas téléchargeable depuis ton poste ?** Double-clique sur
 [`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
-il construit `Snaap-Portable-1.0.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
+il construit `Snaap-Portable-1.1.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
 
-Empreinte du fichier portable publié :
-`SHA-256 08ebccc83a6aa3fbb70faa09fa94c2d15016015f8ed986673ea668a6d997cb75` (110 776 858 octets).
+L'empreinte SHA-256 de chaque fichier est affichée sur la page de la version
+([Releases](../../releases/latest)) — utilise-la pour vérifier ton téléchargement :
+
+```powershell
+Get-FileHash .\Snaap-Portable-1.1.0.exe -Algorithm SHA256
+```
 
 ## Fonctionnalités
 
-- 📸 **Snaps** — photo prise à la webcam (ou importée), légende, durée d'affichage de 3 à 10 s. Le snap s'efface pour toujours une fois ouvert.
+- 📸 **Snaps** — aperçu webcam **affiché en direct** dès l'activation, minuteur, flash, filtres, légende, durée d'affichage de 3 à 10 s. Le snap s'efface pour toujours une fois ouvert.
 - ✨ **Stories** — publications visibles 24 h par tes amis, avec la liste des personnes qui les ont vues.
 - 💬 **Discussions** — messages en temps réel, indicateur « écrit… », reçus de lecture, messages éphémères (24 h).
 - 👥 **Amis** — recherche par pseudo, ajout par code ami (`SNAAP-XXXXXX`), demandes entrantes/sortantes.
 - 🎨 **Profil** — nom affiché, statut, couleur et emoji d'avatar.
+- 🪟 **Mode Duo** — deux comptes connectés côte à côte dans **la même fenêtre**, séparés par une barre déplaçable : joue les deux rôles et envoie-toi des snaps en direct pour tester l'app. (`Ctrl+D`, ou le bouton **Mode Duo** dans la barre latérale.)
 - 🖥️ **Bureau Windows** — menu en français, notifications natives, plein écran, zoom, ouverture du dossier de données.
 - 🔒 **100 % local** — le compte, les photos et les messages restent sur ton ordinateur, dans un dossier de données utilisateur. Aucun serveur distant, aucune publicité, aucun pistage.
 
@@ -52,6 +57,27 @@ Empreinte du fichier portable publié :
 | Snap en lecture | Mon profil |
 | --- | --- |
 | ![Lecteur](docs/07-lecteur-snap.png) | ![Profil](docs/08-profil.png) |
+
+| Mode Duo — caméra dans un panneau | Mode Duo — deux sessions indépendantes |
+| --- | --- |
+| ![Caméra en mode Duo](docs/09-duo-camera.png) | ![Fenêtre Duo](docs/10-duo-window.png) |
+
+## Mode Duo — deux comptes dans la même fenêtre
+
+Le mode Duo ouvre une fenêtre unique coupée en deux : chaque moitié est une session Snaap
+complète, avec **son propre compte** (jeton et données séparés). Idéal pour tester les snaps,
+stories et discussions sans deuxième ordinateur.
+
+- **Ouvrir** : bouton **Mode Duo** dans la barre latérale, lien sur l'écran de connexion,
+  menu **Snaap → Mode double compte** ou `Ctrl+D`.
+- **Barre centrale** : glisse-la pour ajuster la largeur des deux panneaux (le partage est mémorisé).
+- **Boutons** : `Échanger` (inverser gauche/droite), `50/50`, `Plein écran`, `Fenêtre simple`.
+- **Raccourcis** : `Alt+=` égaliser, `Alt+É` échanger, `Alt+Entrée` plein écran.
+- Chaque panneau indique en haut le compte connecté ; l'icône ↻ recharge seulement ce panneau.
+- Sous 720 px de large, les panneaux s'empilent automatiquement l'un au-dessus de l'autre.
+
+Dans le navigateur, la même page est disponible sur `http://localhost:4173/duo.html`
+(ou `?panneau=gauche` / `?panneau=droite` seuls, pour deux fenêtres distinctes).
 
 ## Démarrage rapide (développement)
 
@@ -83,11 +109,14 @@ server/
   standalone.js       Lancement du serveur seul (npm run web)
 app/
   index.html          Interface (français)
+  duo.html            Fenêtre mode Duo (deux panneaux)
   css/app.css         Thème sombre, accents jaune/rose
-  js/api.js           Client d'API + WebSocket
+  css/duo.css         Mise en page des deux panneaux, séparateur
+  js/api.js           Client d'API + WebSocket (session par panneau)
   js/ui.js            Helpers d'interface, toasts, modales
   js/camera.js        Webcam, minuteur, filtres
   js/app.js           Logique des vues et des interactions
+  js/duo.js           Séparateur déplaçable, échange, plein écran
 tests/api.test.js     Tests d'intégration de l'API
 build/                Icônes (PNG, ICO, SVG)
 ```
