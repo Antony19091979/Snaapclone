@@ -205,7 +205,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
   api['GET /api/status'] = async () => ({
     ok: true,
     name: 'Snaap',
-    version: '1.2.0',
+    version: '1.3.0',
     clock: Date.now(),
   });
 

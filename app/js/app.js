@@ -55,7 +55,7 @@
   }
 
   async function init() {
-    $('#auth-version').textContent = 'v1.2.0';
+    $('#auth-version').textContent = 'v1.3.0';
     bindAuth();
     bindNavigation();
     bindCameraView();
@@ -64,6 +64,7 @@
     bindFriendsView();
     bindSettings();
     bindOverlay();
+    bindStudio();
 
     API.onEvent(handleRealtime);
     if (API.state.panelId) document.body.classList.add('is-duo-pane');
@@ -167,6 +168,10 @@
     await refreshFriends();
     await switchView('camera');
     await refreshStories();
+    if (window.Studio) {
+      const active = state.view === 'studio';
+      if (active) window.Studio.refresh();
+    }
   }
 
   function applyMe() {
@@ -232,6 +237,11 @@
     for (const section of $$('.view')) section.classList.toggle('is-active', section.id === 'view-' + view);
     if (view !== 'camera') {
       $('#fx-panel').hidden = true;
+    }
+    // Le Studio IA ne tourne que lorsqu'il est visible (économie de batterie)
+    if (window.Studio) {
+      if (view === 'studio') window.Studio.refresh();
+      else window.Studio.stopLoop();
     }
     if (view !== 'camera' && Camera.isRunning()) {
       Camera.stop();
@@ -728,6 +738,20 @@
       button.disabled = false;
       button.textContent = 'Envoyer';
     }
+  }
+
+  // ====================================================================
+  // Vue : Studio IA génératif
+  // ====================================================================
+  function bindStudio() {
+    if (!window.Studio) return;
+    window.Studio.init();
+    // « Envoyer en snap » : le studio produit une image, on ouvre la modale d'envoi
+    window.addEventListener('snaap:studio-snap', (event) => {
+      const dataUrl = event.detail && event.detail.dataUrl;
+      if (!dataUrl) return;
+      openSendModal(dataUrl);
+    });
   }
 
   // ====================================================================
@@ -1607,7 +1631,10 @@
         UI.hideOverlayIfEmpty();
       }
     });
-    window.addEventListener('beforeunload', () => Camera.stop());
+    window.addEventListener('beforeunload', () => {
+      Camera.stop();
+      if (window.Studio) window.Studio.stopLoop();
+    });
 
     window.addEventListener('snaap:session-expired', () => {
       UI.toast('Ta session a expiré. Reconnecte-toi.', 'err');

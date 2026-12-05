@@ -1474,3 +1474,335 @@ body.is-duo-pane .fx-panel { bottom: 96px; }
 body.is-duo-pane .fx-item { width: 72px; }
 body.is-duo-pane .fx-sub { display: none; }
 body.is-duo-pane .cam-badge { display: none; }
+
+/* ==========================================================================
+   STUDIO IA GÉNÉRATIF (vue #view-studio)
+   Tout est généré localement : aucune requête réseau, aucune clé d'API.
+   ========================================================================== */
+
+.view-studio {
+  flex-direction: column;
+  padding: 22px;
+  gap: 16px;
+  overflow-y: auto;
+  background:
+    radial-gradient(900px 480px at 12% -12%, rgba(167, 139, 250, 0.1), transparent 62%),
+    radial-gradient(760px 420px at 92% -6%, rgba(255, 252, 0, 0.05), transparent 60%),
+    var(--fond);
+}
+
+.studio-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex: none;
+}
+.studio-head h2 {
+  font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 27px;
+  letter-spacing: -0.4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.studio-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #1a1400;
+  background: linear-gradient(135deg, var(--jaune), #ffe66d);
+}
+.studio-head p { color: var(--texte-doux); font-size: 13.5px; margin-top: 5px; max-width: 620px; }
+.studio-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.studio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--texte-doux);
+  background: var(--panneau);
+  border: 1px solid var(--bordure);
+  white-space: nowrap;
+}
+.studio-dot {
+  width: 7px; height: 7px; border-radius: 999px;
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.16);
+  animation: studioPulse 2.2s ease-in-out infinite;
+}
+@keyframes studioPulse { 50% { opacity: 0.45; transform: scale(0.85); } }
+
+.studio-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 18px;
+  align-items: start;
+  flex: 1;
+  min-height: 0;
+}
+
+.studio-preview-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+.studio-stage {
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1px solid var(--bordure);
+  background: #07080d;
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  max-height: 52vh;
+  box-shadow: var(--ombre);
+}
+.studio-canvas,
+#studio-still {
+  display: block;
+  height: auto;
+  width: auto;
+  max-width: calc(100% - 24px);
+  max-height: 50vh;
+  object-fit: contain;
+  background: #07080d;
+  border-radius: 14px;
+}
+.studio-badge {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--texte);
+  background: rgba(9, 11, 17, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: var(--flou);
+  pointer-events: none;
+}
+.studio-badge::before {
+  content: "";
+  width: 6px; height: 6px; border-radius: 999px;
+  background: var(--rose);
+  box-shadow: 0 0 0 3px rgba(255, 77, 141, 0.2);
+  animation: studioPulse 1.6s ease-in-out infinite;
+}
+.studio-badge.is-fixed::before { background: var(--turquoise); box-shadow: 0 0 0 3px rgba(78, 205, 196, 0.2); animation: none; }
+.studio-loading ~ .studio-badge { display: none; }
+
+.studio-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(7, 8, 13, 0.72);
+  backdrop-filter: blur(6px);
+  z-index: 4;
+  text-align: center;
+  padding: 20px;
+}
+.studio-loading strong { font-size: 15px; }
+.studio-loading small { color: var(--texte-doux); font-size: 12px; }
+.spinner {
+  width: 34px; height: 34px;
+  border-radius: 999px;
+  border: 3px solid rgba(255, 252, 0, 0.18);
+  border-top-color: var(--jaune);
+  animation: studioSpin 0.9s linear infinite;
+}
+@keyframes studioSpin { to { transform: rotate(360deg); } }
+
+.studio-controls {
+  background: var(--panneau);
+  border: 1px solid var(--bordure);
+  border-radius: 20px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.studio-prompt-row { display: flex; align-items: center; gap: 8px; }
+.studio-prompt-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--bordure);
+  background: var(--fond-2);
+  color: var(--texte);
+  font-size: 14px;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.studio-prompt-row input:focus { border-color: rgba(255, 252, 0, 0.55); box-shadow: 0 0 0 3px rgba(255, 252, 0, 0.12); }
+.studio-prompt-row .btn { flex: none; }
+
+.studio-suggest { display: flex; flex-wrap: wrap; gap: 6px; }
+.studio-chip-btn {
+  border: 1px solid var(--bordure);
+  background: var(--panneau-2);
+  color: var(--texte-doux);
+  font-size: 11.5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.studio-chip-btn:hover { color: var(--texte); border-color: rgba(167, 139, 250, 0.5); background: var(--panneau-3); }
+
+.studio-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 9px;
+}
+.studio-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.studio-field label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--texte-faible);
+}
+.studio-field select,
+.studio-field input[type="number"] {
+  width: 100%;
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--bordure);
+  background: var(--fond-2);
+  color: var(--texte);
+  font-size: 12.5px;
+  outline: none;
+}
+.studio-field select:focus,
+.studio-field input[type="number"]:focus { border-color: rgba(255, 252, 0, 0.45); }
+.studio-seed-row { display: flex; gap: 6px; align-items: center; }
+.studio-seed-row .icon-btn { flex: none; }
+
+.studio-exports { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.studio-export {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 1px solid var(--bordure);
+  background: var(--panneau-2);
+  color: var(--texte);
+  transition: var(--transition);
+}
+.studio-export strong { font-size: 12.5px; }
+.studio-export small { font-size: 10.5px; color: var(--texte-faible); }
+.studio-export:hover { border-color: rgba(255, 252, 0, 0.4); background: var(--panneau-3); transform: translateY(-1px); }
+.studio-export[data-kind="gif"] strong { color: #ffd166; }
+.studio-export[data-kind="webm"] strong { color: #7ee0d6; }
+.studio-export[data-kind="snap"] strong { color: var(--rose); }
+.studio-export:disabled { opacity: 0.55; cursor: progress; transform: none; }
+
+.studio-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.studio-card {
+  background: var(--panneau);
+  border: 1px solid var(--bordure);
+  border-radius: 18px;
+  padding: 14px;
+}
+.studio-card h3 { font-size: 14.5px; }
+.studio-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.studio-ideas { display: flex; flex-direction: column; gap: 6px; max-height: 236px; overflow-y: auto; }
+.studio-idea {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: var(--fond-2);
+  color: var(--texte-doux);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.studio-idea:hover { color: var(--texte); border-color: var(--bordure); background: var(--panneau-2); }
+.studio-idea em {
+  font-style: normal;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--texte-faible);
+  margin-left: auto;
+  flex: none;
+}
+.studio-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 268px; overflow-y: auto; }
+.studio-thumb {
+  position: relative;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--fond-2);
+  aspect-ratio: 1 / 1;
+  min-height: 0;
+  cursor: pointer;
+}
+.studio-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.studio-thumb span {
+  position: absolute;
+  inset: auto 0 0 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 4px;
+  background: rgba(7, 8, 13, 0.72);
+  color: var(--texte);
+}
+.studio-thumb:hover img { transform: scale(1.06); }
+.studio-thumb img { transition: transform var(--transition); }
+.studio-empty { color: var(--texte-faible); font-size: 12px; line-height: 1.5; }
+.studio-info ul { margin: 8px 0 0; padding-left: 16px; color: var(--texte-doux); font-size: 12.5px; line-height: 1.6; }
+.studio-info strong { color: var(--texte); }
+
+@media (max-width: 1080px) {
+  .studio-body { grid-template-columns: minmax(0, 1fr); }
+  .studio-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .studio-card.studio-info { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .view-studio { padding: 14px; }
+  .studio-side { grid-template-columns: minmax(0, 1fr); }
+  .studio-exports { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio-stage { max-height: 38vh; }
+  .studio-canvas, #studio-still { max-height: 36vh; }
+  .studio-head h2 { font-size: 23px; }
+}
+
+/* Barre latérale compacte : le libellé « Mode Duo » chevauchait l'icône */
+@media (max-width: 1060px) and (min-width: 741px) {
+  .duo-link { justify-content: center; padding: 10px 0; }
+  .duo-link-txt { display: none; }
+}
+
+/* Le studio n'a pas besoin de la caméra : rien à précharger */

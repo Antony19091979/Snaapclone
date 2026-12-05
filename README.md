@@ -7,36 +7,37 @@ Prends un snap, publie une story, discute — et tout disparaît, comme il se do
 
 ## Télécharger
 
-**[⬇️ Télécharger Snaap 1.2.0 pour Windows 11](../../releases/latest)**
+**[⬇️ Télécharger Snaap 1.3.0 pour Windows 11](../../releases/latest)**
 
 Choisis ensuite :
 
 | Fichier | Pour qui ? |
 | --- | --- |
-| `Snaap-Setup-1.2.0.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
-| `Snaap-Portable-1.2.0.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
+| `Snaap-Setup-1.3.0.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
+| `Snaap-Portable-1.3.0.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
 
 > ⚠️ L'application n'est pas signée par un certificat commercial. Au premier lancement, Windows 11 affiche « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 **Le fichier n'est pas téléchargeable depuis ton poste ?** Double-clique sur
 [`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
-il construit `Snaap-Portable-1.2.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
+il construit `Snaap-Portable-1.3.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
 
-**Version 1.2.0 — empreintes SHA-256** :
+**Version 1.3.0 — empreintes SHA-256** :
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.2.0.exe` | 110 830 426 octets | `e5428206b9128287f669fff0fd083f781db1e37377770e91a75e938b5397890e` |
-| `Snaap-Setup-1.2.0.exe` | 121 778 273 octets | `ecda799be263d3570f4923f33864b908206649ecf3cdaa284dbef1d7acbe79e2` |
+| `Snaap-Portable-1.3.0.exe` | voir la page de la version | publiée avec la version |
+| `Snaap-Setup-1.3.0.exe` | voir la page de la version | publiée avec la version |
 
 ```powershell
-Get-FileHash .\Snaap-Portable-1.2.0.exe -Algorithm SHA256
+Get-FileHash .\Snaap-Portable-1.3.0.exe -Algorithm SHA256
 ```
 
 ## Fonctionnalités
 
 - 📸 **Snaps** — aperçu webcam **affiché en direct** dès l'activation, minuteur, flash, légende, durée d'affichage de 3 à 10 s. Le snap s'efface pour toujours une fois ouvert.
 - 🎭 **18 effets** — filtres classiques, **accessoires 3D** (couronne, chapeau, lunettes, oreilles de lapin, visière néon, auréole, yeux de robot), **réalité augmentée** et **effets IA** (portrait flou, vision thermique, pixel art, BD, étincelles). Tout est calculé sur ton PC, gratuitement.
+- 🪄 **Studio IA génératif** — une vraie usine à images, vidéos et GIF **gratuite et 100 % locale** : 16 styles, palettes dictées par le prompt, aperçu **en direct**, export PNG haute résolution, GIF animé, vidéo WebM et envoi direct en snap. Aucun compte, aucune clé d'API, aucune requête réseau.
 - ✨ **Stories** — publications visibles 24 h par tes amis, avec la liste des personnes qui les ont vues.
 - 💬 **Discussions** — messages en temps réel, indicateur « écrit… », reçus de lecture, messages éphémères (24 h).
 - 👥 **Amis** — recherche par pseudo, ajout par code ami (`SNAAP-XXXXXX`), demandes entrantes/sortantes.
@@ -78,6 +79,18 @@ Get-FileHash .\Snaap-Portable-1.2.0.exe -Algorithm SHA256
 | Portrait flou (IA locale) | Réglages + diagnostic caméra |
 | --- | --- |
 | ![Portrait flou](docs/15-portrait-ia.png) | ![Réglages](docs/16-reglages-camera.png) |
+
+| Studio IA — nébuleuse | Studio IA — océan |
+| --- | --- |
+| ![Studio nébuleuse](docs/17-studio-ia.png) | ![Studio océan](docs/18-studio-ocean.png) |
+
+| Studio IA — pixel art | Studio IA — galerie |
+| --- | --- |
+| ![Studio pixel art](docs/19-studio-pixel.png) | ![Studio galerie](docs/20-studio-galerie.png) |
+
+| Studio IA — format story (9:16) | |
+| --- | --- |
+| ![Studio story](docs/21-studio-story.png) | |
 
 ## Caméra, effets 3D, réalité augmentée et IA
 
@@ -137,6 +150,49 @@ Aucune bibliothèque externe, aucun envoi de données, aucun compte :
   du modèle sont téléchargés. En cas d'échec (hors ligne, réseau bloqué), Snaap
   revient automatiquement au moteur local.
 
+## Studio IA — des images, des vidéos et des GIF, gratuitement
+
+Le **Studio IA** (nouveau dans la 1.3.0) est un générateur complet qui tourne
+entièrement dans le navigateur ou dans l'application : **aucun serveur, aucune
+clé d'API, aucun compte, 0 €**.
+
+### Ce qu'il produit
+
+| Format | Sortie | Détails |
+| --- | --- | --- |
+| **Image** | `.png` | jusqu'à 1600 px de large, 4 formats (carré, portrait 3:4, story 9:16, paysage 16:9) |
+| **GIF animé** | `.gif` | 18 à 24 images, boucle infinie, 64 à 256 couleurs, encodeur maison |
+| **Vidéo** | `.webm` | 4 s à 30 images/s, `MediaRecorder` sur le canvas (`vp9` → `vp8` → `webm`) |
+| **Snap** | — | envoi direct à ses amis depuis le studio |
+
+### Comment il « comprend » un prompt
+1. **Détection du style** — 16 moteurs procéduraux : nébuleuse, océan, forêt,
+   ville néon, portrait abstrait, pixel art, aquarelle, cristal, ville, désert,
+   aurore, marbre, abstrait coloré… Un dictionnaire de mots français associe
+   « espace », « vague », « cyberpunk », « aquarelle », etc. au bon moteur.
+2. **Couleurs dictées par le prompt** — « violette et dorée » produit réellement
+   du violet puis de l'or. La position des mots compte : la première couleur
+   devient la teinte principale. Onze familles de couleurs sont reconnues
+   (violet, or, turquoise, émeraude, ocre, argent, bonbon…).
+3. **Graine reproductible** — le même numéro de graine + le même prompt redonnent
+   exactement la même création. Les décors (étoiles, immeubles, arbres) sont
+   figés : seule l'animation bouge.
+
+### Le rendu, en direct
+- **Aperçu en temps réel** : une boucle `requestAnimationFrame` redessine la scène
+  50 à 60 fois par seconde sur un canvas (45–60 i/s mesurés en test).
+- **Trois modes** : *flux continu* (respiration de 26 s), *boucle lente* (12 s qui
+  revient au point de départ) et *image fixe*.
+- **Optimisations** : les styles calculés pixel par pixel (nébuleuse, marbre) sont
+  rendus dans un tampon basse résolution puis agrandis — même rendu, 30 fois moins
+  de calculs.
+- **Économie de batterie** : la boucle est coupée dès qu'on quitte le studio.
+
+### L'encodeur GIF maison (`app/js/gif-encoder.js`)
+Aucune bibliothèque : histogramme 5 bits, **coupe médiane** (median cut) pour
+construire une palette locale par image, quantification, **compression LZW**,
+bloc `NETSCAPE2.0` pour la boucle. Un GIF de 24 images pèse ~850 Ko.
+
 ## Mode Duo — deux comptes dans la même fenêtre
 
 Le mode Duo ouvre une fenêtre unique coupée en deux : chaque moitié est une session Snaap
@@ -192,6 +248,9 @@ app/
   js/camera.js        Webcam, aperçu canvas, capture, diagnostic
   js/ar-engine.js     Moteur maison : suivi du visage, 3D, effets, IA locale
   js/ai-engine.js     Chef d'orchestre IA (local + MediaPipe facultatif)
+  js/generative.js    Moteur génératif : 16 styles, palettes, animation, vidéo
+  js/gif-encoder.js   Encodeur GIF maison (median cut + LZW + boucle)
+  js/studio.js        Vue Studio IA : aperçu en direct, exports, galerie
   js/app.js           Logique des vues et des interactions
   js/duo.js           Séparateur déplaçable, échange, plein écran
 tests/api.test.js     Tests d'intégration de l'API
