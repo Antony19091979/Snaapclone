@@ -1,0 +1,1290 @@
+// app/js/app.js — Logique principale de l'interface Snaap
+(function () {
+  'use strict';
+
+  const $ = UI.$;
+  const $$ = UI.$$;
+  const API = window.SnaapAPI;
+
+  const state = {
+    view: 'camera',
+    friends: [],
+    incoming: [],
+    outgoing: [],
+    friendCode: '',
+    activeChat: null, // id de l'ami
+    chatMessages: [],
+    storyGroups: [],
+    inbox: [],
+    sendData: null, // dataURL du snap en attente d'envoi
+    storyData: null,
+    viewer: { items: [], index: 0, timer: null, startedAt: 0, duration: 5, onClose: null },
+    unreadTotal: 0,
+    settingsDraft: {},
+    typingTimer: null,
+    typingHideTimer: null,
+  };
+
+  const AVATAR_COLORS = ['#FFFC00', '#FF6B6B', '#4ECDC4', '#A78BFA', '#F472B6', '#60A5FA', '#FBBF24', '#34D399', '#FB923C', '#38BDF8'];
+  const AVATAR_EMOJIS = ['😀', '😎', '🥳', '🔥', '✨', '🌈', '🍕', '🎧', '🐙', '🍀', '💫', '🎈', '🦊', '🐼', '🚀', '🎸', '🧋', '🌵'];
+
+  // ====================================================================
+  // Démarrage
+  // ====================================================================
+  document.addEventListener('DOMContentLoaded', init);
+
+  // Notification native (fenêtre de bureau) si disponible
+  function notify(title, body) {
+    try {
+      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification(title, { body, silent: false });
+      }
+    } catch {
+      /* notifications non disponibles */
+    }
+  }
+
+  async function askNotifications() {
+    try {
+      if ('Notification' in window && Notification.permission === 'default') {
+        await Notification.requestPermission();
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function init() {
+    $('#auth-version').textContent = 'v1.0.0';
+    bindAuth();
+    bindNavigation();
+    bindCameraView();
+    bindChatView();
+    bindStoriesView();
+    bindFriendsView();
+    bindSettings();
+    bindOverlay();
+
+    API.onEvent(handleRealtime);
+
+    if (API.state.token) {
+      try {
+        const me = await API.get('/api/me');
+        enterApp(me.user, me.friendCode);
+        return;
+      } catch {
+        API.clearSession();
+      }
+    }
+    showAuth();
+  }
+
+  // ====================================================================
+  // Authentification
+  // ====================================================================
+  let authMode = 'login';
+
+  function bindAuth() {
+    for (const tab of $$('.auth-tab')) {
+      tab.addEventListener('click', () => switchAuthMode(tab.dataset.mode));
+    }
+    $('#toggle-password').addEventListener('click', () => {
+      const input = $('#auth-password');
+      input.type = input.type === 'password' ? 'text' : 'password';
+      $('#toggle-password').textContent = input.type === 'password' ? '👁️' : '🙈';
+    });
+    $('#auth-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      await submitAuth();
+    });
+    $('#auth-username').addEventListener('input', (e) => {
+      const cleaned = e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '');
+      if (cleaned !== e.target.value) e.target.value = cleaned;
+    });
+  }
+
+  function switchAuthMode(mode) {
+    authMode = mode;
+    for (const tab of $$('.auth-tab')) tab.classList.toggle('is-active', tab.dataset.mode === mode);
+    $('#field-pseudo').hidden = mode !== 'register';
+    $('#auth-submit').textContent = mode === 'register' ? 'Créer mon compte' : 'Se connecter';
+    $('#auth-password').autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+    $('#auth-error').textContent = '';
+  }
+
+  async function submitAuth() {
+    const username = $('#auth-username').value.trim();
+    const password = $('#auth-password').value;
+    const displayName = $('#auth-pseudo').value.trim();
+    const errorEl = $('#auth-error');
+    errorEl.textContent = '';
+    if (username.length < 3) {
+      errorEl.textContent = "Ton nom d'utilisateur doit faire au moins 3 caractères.";
+      return;
+    }
+    if (password.length < 4) {
+      errorEl.textContent = 'Ton mot de passe doit faire au moins 4 caractères.';
+      return;
+    }
+    const button = $('#auth-submit');
+    button.disabled = true;
+    button.textContent = authMode === 'register' ? 'Création…' : 'Connexion…';
+    try {
+      const path = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const result = await API.post(path, { username, password, displayName });
+      API.setSession(result.token, result.user, result.friendCode);
+      $('#auth-form').reset();
+      enterApp(result.user, result.friendCode);
+      UI.toast(authMode === 'register' ? 'Bienvenue sur Snaap, @' + result.user.username + ' ! 🎉' : 'Content de te revoir ! 👋', 'ok');
+    } catch (error) {
+      errorEl.textContent = error.message;
+    } finally {
+      button.disabled = false;
+      button.textContent = authMode === 'register' ? 'Créer mon compte' : 'Se connecter';
+    }
+  }
+
+  function showAuth() {
+    API.disconnectRealtime();
+    $('#app').hidden = true;
+    $('#auth-screen').hidden = false;
+    switchAuthMode('login');
+    setTimeout(() => $('#auth-username').focus(), 150);
+  }
+
+  async function enterApp(user, friendCode) {
+    API.state.user = user;
+    $('#auth-screen').hidden = true;
+    $('#app').hidden = false;
+    applyMe();
+    state.friendCode = friendCode || '';
+    $('#friend-code-text').textContent = 'Ton code ami : ' + (state.friendCode || '—');
+    $('#settings-code').textContent = state.friendCode || '—';
+    API.connectRealtime();
+    askNotifications();
+    await refreshFriends();
+    await switchView('camera');
+    await refreshStories();
+  }
+
+  function applyMe() {
+    const user = API.state.user;
+    if (!user) return;
+    $('#me-displayname').textContent = user.displayName;
+    $('#me-username').textContent = '@' + user.username + (user.bio ? ' · ' + user.bio : '');
+    UI.applyAvatar($('#me-avatar'), user);
+    document.title = 'Snaap — @' + user.username;
+  }
+
+  async function logout() {
+    try {
+      await API.post('/api/auth/logout');
+    } catch {
+      /* la session est peut-être déjà fermée */
+    }
+    UI.closeModals();
+    UI.hideOverlayIfEmpty();
+    Camera.stop();
+    API.clearSession();
+    API.disconnectRealtime();
+    state.activeChat = null;
+    state.friends = [];
+    state.chatMessages = [];
+    showAuth();
+    UI.toast('À bientôt sur Snaap ! 👋');
+  }
+
+  // ====================================================================
+  // Navigation
+  // ====================================================================
+  function bindNavigation() {
+    for (const item of $$('.nav-item')) {
+      item.addEventListener('click', () => switchView(item.dataset.view));
+    }
+    for (const link of $$('[data-goto]')) {
+      link.addEventListener('click', () => switchView(link.dataset.goto));
+    }
+    $('#btn-settings').addEventListener('click', openSettings);
+    $('#me-avatar').addEventListener('click', openSettings);
+  }
+
+  async function switchView(view) {
+    state.view = view;
+    for (const item of $$('.nav-item')) item.classList.toggle('is-active', item.dataset.view === view);
+    for (const section of $$('.view')) section.classList.toggle('is-active', section.id === 'view-' + view);
+    if (view !== 'camera' && Camera.isRunning()) Camera.stop();
+
+    if (view === 'chats') await refreshFriends({ keepChat: true });
+    if (view === 'stories') await refreshStories();
+    if (view === 'friends') await refreshFriends();
+  }
+
+  // ====================================================================
+  // Vue : Appareil photo
+  // ====================================================================
+  const camera = {
+    active: false,
+    captured: null, // dataURL en attente
+  };
+
+  function bindCameraView() {
+    $('#btn-camera-start').addEventListener('click', activateCamera);
+    $('#file-input').addEventListener('change', onImportFile);
+    $('#file-input-2').addEventListener('change', onImportFile);
+    $('#btn-switch').addEventListener('click', async () => {
+      try {
+        await Camera.switchCamera();
+      } catch {
+        UI.toast('Impossible de changer de caméra.', 'err');
+      }
+    });
+    $('#btn-shutter').addEventListener('click', takePhoto);
+    $('#btn-timer').addEventListener('click', () => {
+      Camera.state.timer = Camera.state.timer === 0 ? 3 : Camera.state.timer === 3 ? 5 : 0;
+      $('#timer-label').textContent = Camera.state.timer ? Camera.state.timer + ' s' : 'Off';
+      $('#btn-timer').classList.toggle('is-on', Camera.state.timer > 0);
+    });
+    $('#btn-flash').addEventListener('click', () => {
+      Camera.state.flash = !Camera.state.flash;
+      $('#btn-flash').classList.toggle('is-on', Camera.state.flash);
+    });
+    $('#btn-filter').addEventListener('click', () => {
+      const names = ['Aucun', 'Sépia', 'Noir & blanc', 'Vif', 'Doux'];
+      const next = Camera.applyFilterValue((Camera.state.filter + 1) % names.length);
+      $('#filter-label').textContent = names[next];
+      $('#btn-filter').classList.toggle('is-on', next !== 0);
+    });
+    $('#btn-retake').addEventListener('click', resetCapture);
+    $('#btn-send-snap').addEventListener('click', () => openSendModal(camera.captured));
+    $('#btn-confirm-send').addEventListener('click', confirmSendSnap);
+    $('#camera-stage').addEventListener('dragover', (event) => {
+      event.preventDefault();
+      $('#camera-stage').classList.add('drag-over');
+    });
+    $('#camera-stage').addEventListener('dragleave', () => $('#camera-stage').classList.remove('drag-over'));
+    $('#camera-stage').addEventListener('drop', async (event) => {
+      event.preventDefault();
+      const file = event.dataTransfer.files && event.dataTransfer.files[0];
+      if (file) await importImage(file);
+    });
+  }
+
+  async function activateCamera() {
+    try {
+      await Camera.start();
+      camera.active = true;
+      $('#camera-empty').hidden = true;
+      $('#camera-photo').hidden = true;
+      $('#camera-live').hidden = false;
+      $('#camera-toolbar').hidden = false;
+      $('#camera-topbar').hidden = false;
+    } catch (error) {
+      UI.toast(error.message || "Impossible d'accéder à la caméra.", 'err');
+    }
+  }
+
+  async function onImportFile(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (file) await importImage(file);
+  }
+
+  async function importImage(file) {
+    try {
+      const dataUrl = await UI.fileToDataUrl(file);
+      showCapture(dataUrl);
+    } catch (error) {
+      UI.toast(error.message, 'err');
+    }
+  }
+
+  async function takePhoto() {
+    if (!camera.active) {
+      await activateCamera();
+      if (!camera.active) return;
+    }
+    const countdownEl = $('#countdown');
+    try {
+      const dataUrl = await Camera.countdownThenCapture(Camera.state.timer, (remaining) => {
+        if (remaining > 0) {
+          countdownEl.hidden = false;
+          countdownEl.textContent = String(remaining);
+        } else {
+          countdownEl.hidden = true;
+        }
+      });
+      countdownEl.hidden = true;
+      Camera.triggerFlash();
+      showCapture(dataUrl);
+    } catch (error) {
+      countdownEl.hidden = true;
+      UI.toast(error.message, 'err');
+    }
+  }
+
+  function showCapture(dataUrl) {
+    Camera.stop();
+    camera.active = false;
+    camera.captured = dataUrl;
+    $('#camera-live').hidden = true;
+    const photo = $('#camera-photo');
+    photo.src = dataUrl;
+    photo.hidden = false;
+    $('#camera-empty').hidden = true;
+    $('#camera-toolbar').hidden = true;
+    $('#camera-topbar').hidden = true;
+    $('#camera-caption').hidden = false;
+    $('#caption-input').value = '';
+    $('#btn-send-snap').disabled = false;
+  }
+
+  function resetCapture() {
+    camera.captured = null;
+    $('#camera-photo').hidden = true;
+    $('#camera-photo').removeAttribute('src');
+    $('#camera-caption').hidden = true;
+    $('#camera-toolbar').hidden = false;
+    $('#camera-topbar').hidden = false;
+    $('#camera-empty').hidden = !!Camera.isRunning();
+    activateCamera();
+  }
+
+  // --- Envoi de snap ----------------------------------------------------
+  function openSendModal(dataUrl) {
+    if (!dataUrl) return;
+    if (!state.friends.length) {
+      UI.toast('Ajoute d’abord un ami pour lui envoyer un snap.', 'err');
+      switchView('friends');
+      return;
+    }
+    state.sendData = dataUrl;
+    $('#send-feedback').textContent = '';
+    $('#send-preview').src = dataUrl;
+    $('#send-preview').hidden = false;
+    const pick = $('#send-friend-pick');
+    pick.innerHTML = state.friends
+      .map(
+        (friend) =>
+          '<label class="pick-row" data-id="' + friend.id + '">' +
+          '<input type="checkbox" value="' + friend.id + '" />' +
+          UI.avatarHtml(friend, 'sm') +
+          '<span class="pick-row-meta"><strong>' + UI.escapeHtml(friend.displayName) + '</strong>' +
+          '<span>@' + UI.escapeHtml(friend.username) + '</span></span>' +
+          '</label>'
+      )
+      .join('');
+    for (const row of $$('.pick-row', pick)) {
+      const input = $('input', row);
+      if (state.snapTargets && state.snapTargets.includes(input.value)) {
+        input.checked = true;
+        row.classList.add('is-picked');
+      }
+      input.addEventListener('change', () => row.classList.toggle('is-picked', input.checked));
+    }
+    UI.openModal('modal-send');
+  }
+
+  async function confirmSendSnap() {
+    const picked = $$('#send-friend-pick input:checked').map((i) => i.value);
+    if (!picked.length) {
+      UI.feedback('send-feedback', 'Choisis au moins un ami.', 'err');
+      return;
+    }
+    const caption = $('#caption-input').value.trim();
+    const duration = Number($('#send-duration').value);
+    const button = $('#btn-confirm-send');
+    button.disabled = true;
+    button.textContent = 'Envoi…';
+    try {
+      await API.post('/api/snaps', { to: picked, data: state.sendData, caption, duration });
+      state.snapTargets = null;
+      UI.closeModals();
+      UI.hideOverlayIfEmpty();
+      UI.toast('Snap envoyé à ' + picked.length + ' ami' + (picked.length > 1 ? 's' : '') + ' ! 📸', 'ok');
+      resetCapture();
+      await refreshStories(false);
+    } catch (error) {
+      UI.feedback('send-feedback', error.message, 'err');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Envoyer';
+    }
+  }
+
+  // ====================================================================
+  // Vue : Discussions
+  // ====================================================================
+  function bindChatView() {
+    $('#chat-search').addEventListener('input', renderChatList);
+    $('#chat-form').addEventListener('submit', sendMessage);
+    $('#btn-chat-back').addEventListener('click', () => {
+      $('.view-chats').classList.remove('chat-open');
+    });
+    $('#btn-chat-unfriend').addEventListener('click', async () => {
+      if (!state.activeChat) return;
+      const friend = friendById(state.activeChat);
+      if (!friend) return;
+      if (!confirm('Retirer ' + friend.displayName + ' de tes amis ?')) return;
+      try {
+        await API.post('/api/friends/remove', { userId: friend.id });
+        UI.toast(friend.displayName + ' a été retiré de tes amis.');
+        state.activeChat = null;
+        $('#chat').hidden = true;
+        $('#chat-placeholder').hidden = false;
+        $('.view-chats').classList.remove('chat-open');
+        await refreshFriends();
+        await refreshStories(false);
+      } catch (error) {
+        UI.toast(error.message, 'err');
+      }
+    });
+    $('#btn-new-chat').addEventListener('click', () => switchView('friends'));
+
+    // Émojis
+    const picker = $('#emoji-picker');
+    picker.innerHTML = ['😀', '😂', '😍', '😎', '🥳', '😭', '😡', '👍', '🙏', '🔥', '💛', '💬', '🎉', '😴', '🍕', '☀️', '🌙', '⚡']
+      .map((emoji) => '<button type="button">' + emoji + '</button>')
+      .join('');
+    picker.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const input = $('#chat-input');
+      input.value += button.textContent;
+      input.focus();
+    });
+    $('#btn-emojis').addEventListener('click', (event) => {
+      event.stopPropagation();
+      picker.hidden = !picker.hidden;
+    });
+    document.addEventListener('click', (event) => {
+      if (!picker.hidden && !picker.contains(event.target) && event.target.id !== 'btn-emojis') picker.hidden = true;
+    });
+
+    // Indicateur « écrit… »
+    $('#chat-input').addEventListener('input', () => {
+      if (!state.activeChat) return;
+      API.send({ type: 'typing', to: state.activeChat });
+    });
+  }
+
+  function friendById(id) {
+    return state.friends.find((f) => f.id === id) || null;
+  }
+
+  function renderChatList() {
+    const query = $('#chat-search').value.trim().toLowerCase();
+    const list = $('#chat-list');
+    const friends = state.friends
+      .filter((f) => !query || f.displayName.toLowerCase().includes(query) || f.username.toLowerCase().includes(query))
+      .sort((a, b) => (b.lastActivity || 0) - (a.lastActivity || 0));
+    $('#chat-empty').hidden = state.friends.length > 0;
+    list.innerHTML = friends
+      .map((friend) => {
+        const active = friend.id === state.activeChat;
+        return (
+          '<button class="chat-row' + (active ? ' is-active' : '') + '" data-id="' + friend.id + '">' +
+          UI.avatarHtml(friend) +
+          '<span class="chat-row-meta">' +
+          '<span class="chat-row-top"><strong>' + UI.escapeHtml(friend.displayName) + '</strong>' +
+          '<time>' + (friend.lastActivity ? UI.timeAgo(friend.lastActivity) : '') + '</time></span>' +
+          '<span class="chat-row-preview">' + UI.escapeHtml(friend.lastMessagePreview || 'Dit bonjour ! 👋') + '</span>' +
+          '</span>' +
+          (friend.unread ? '<span class="badge">' + friend.unread + '</span>' : '') +
+          '</button>'
+        );
+      })
+      .join('');
+    for (const row of $$('.chat-row', list)) {
+      row.addEventListener('click', () => openChat(row.dataset.id));
+    }
+  }
+
+  async function openChat(friendId) {
+    const friend = friendById(friendId);
+    if (!friend) return;
+    state.activeChat = friendId;
+    renderChatList();
+    $('#chat-placeholder').hidden = true;
+    $('#chat').hidden = false;
+    $('.view-chats').classList.add('chat-open');
+    UI.applyAvatar($('#chat-friend-avatar'), friend);
+    $('#chat-friend-name').textContent = friend.displayName;
+    $('#chat-friend-status').textContent = '@' + friend.username;
+    $('#chat-body').innerHTML = '<p class="msg system">Chargement…</p>';
+    $('#btn-chat-unfriend').hidden = false;
+    try {
+      const data = await API.get('/api/chats/' + friendId);
+      state.chatMessages = data.messages;
+      renderMessages();
+      await renderPendingSnaps(data.pendingSnaps);
+      await refreshFriends({ keepChat: true });
+    } catch (error) {
+      $('#chat-body').innerHTML = '';
+      UI.toast(error.message, 'err');
+    }
+  }
+
+  function renderMessages() {
+    const body = $('#chat-body');
+    if (!state.chatMessages.length) {
+      body.innerHTML = '<p class="msg system">C’est le début de votre discussion. Envoie le premier message ! ✨</p>';
+      return;
+    }
+    body.innerHTML = state.chatMessages
+      .map((message) => {
+        const mine = message.from === API.state.user.id;
+        return (
+          '<div class="msg ' + (mine ? 'me' : 'them') + '" data-id="' + message.id + '">' +
+          '<div class="msg-bubble">' + UI.escapeHtml(message.text) + '</div>' +
+          '<time>' + UI.clock(message.createdAt) + (mine && message.readAt ? ' · vu' : '') + '</time>' +
+          '</div>'
+        );
+      })
+      .join('');
+    body.scrollTop = body.scrollHeight;
+  }
+
+  async function renderPendingSnaps(snaps) {
+    if (!snaps || !snaps.length) return;
+    const body = $('#chat-body');
+    const header = document.createElement('div');
+    header.className = 'msg system';
+    header.textContent = snaps.length + ' snap' + (snaps.length > 1 ? 's' : '') + ' en attente — touche pour ouvrir';
+    body.appendChild(header);
+    for (const snap of snaps) {
+      const el = document.createElement('div');
+      el.className = 'msg them';
+      el.innerHTML =
+        '<button class="msg-snap">' +
+        '<span class="snap-ico">📸</span>' +
+        '<span><strong>Snap de ' + UI.escapeHtml(snap.fromUser ? snap.fromUser.displayName : 'ton ami') + '</strong>' +
+        '<small>' + (snap.viewed ? 'Déjà ouvert · touche pour voir' : 'Touche pour ouvrir') + '</small></span>' +
+        '</button>';
+      el.querySelector('.msg-snap').addEventListener('click', () => openSnapViewer([snap], 0));
+      body.appendChild(el);
+    }
+    body.scrollTop = body.scrollHeight;
+  }
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    const input = $('#chat-input');
+    const text = input.value.trim();
+    if (!text || !state.activeChat) return;
+    input.value = '';
+    const optimistic = {
+      id: 'optimistic-' + Date.now(),
+      from: API.state.user.id,
+      to: state.activeChat,
+      text,
+      createdAt: Date.now(),
+    };
+    state.chatMessages.push(optimistic);
+    renderMessages();
+    try {
+      const data = await API.post('/api/chats/' + state.activeChat, { text });
+      const index = state.chatMessages.findIndex((m) => m.id === optimistic.id);
+      if (index !== -1) state.chatMessages[index] = data.message;
+      renderMessages();
+      await refreshFriends({ keepChat: true });
+    } catch (error) {
+      state.chatMessages = state.chatMessages.filter((m) => m.id !== optimistic.id);
+      renderMessages();
+      UI.toast(error.message, 'err');
+    }
+  }
+
+  function handleRealtime(payload) {
+    if (!payload || !payload.type) return;
+    if (payload.type === 'message') {
+      const message = payload.message;
+      if (state.activeChat && message.from === state.activeChat) {
+        state.chatMessages.push(message);
+        renderMessages();
+        $('#typing').hidden = true;
+        if (state.view === 'chats') {
+          // Lu immédiatement : on recharge pour accuser réception
+          API.get('/api/chats/' + state.activeChat).then((data) => {
+            state.chatMessages = data.messages;
+            renderMessages();
+          }).catch(() => {});
+        }
+        if (document.hidden) UI.toast(payload.fromUser.displayName + ' : ' + message.text);
+        notify(payload.fromUser.displayName, message.text);
+      } else if (message.from !== API.state.user.id) {
+        UI.toast(payload.fromUser.displayName + ' : ' + message.text);
+        notify(payload.fromUser.displayName, message.text);
+      }
+      refreshFriends({ keepChat: true });
+      return;
+    }
+    if (payload.type === 'typing') {
+      if (state.activeChat && payload.from === state.activeChat) {
+        const el = $('#typing');
+        el.hidden = false;
+        clearTimeout(state.typingHideTimer);
+        state.typingHideTimer = setTimeout(() => { el.hidden = true; }, 3000);
+      }
+      return;
+    }
+    if (payload.type === 'snap') {
+      if (payload.snap && payload.snap.fromUser) {
+        UI.toast('📸 Nouveau snap de ' + payload.snap.fromUser.displayName + ' !');
+        notify('Nouveau snap de ' + payload.snap.fromUser.displayName, 'Ouvre Snaap pour le découvrir — il disparaît après lecture.');
+        if (state.activeChat === payload.snap.from) {
+          const body = $('#chat-body');
+          const el = document.createElement('div');
+          el.className = 'msg them';
+          el.innerHTML =
+            '<button class="msg-snap"><span class="snap-ico">📸</span>' +
+            '<span><strong>Nouveau snap</strong><small>Touche pour ouvrir</small></span></button>';
+          el.querySelector('.msg-snap').addEventListener('click', () => openSnapViewer([payload.snap], 0));
+          body.appendChild(el);
+          body.scrollTop = body.scrollHeight;
+        }
+      }
+      refreshStories(false);
+      return;
+    }
+    if (payload.type === 'friend-accepted') {
+      UI.toast(payload.user.displayName + ' a accepté ton invitation ! 🎉', 'ok');
+      refreshFriends();
+      refreshStories(false);
+      return;
+    }
+    if (payload.type === 'hello') {
+      // rien à faire, simple confirmation
+    }
+  }
+
+  // ====================================================================
+  // Vue : Stories
+  // ====================================================================
+  function bindStoriesView() {
+    $('#btn-new-story').addEventListener('click', openStoryModal);
+    $('#story-file').addEventListener('change', async (event) => {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      try {
+        state.storyData = await UI.fileToDataUrl(file, 1440, 0.88);
+        const preview = $('#story-preview');
+        preview.src = state.storyData;
+        preview.hidden = false;
+        $('#btn-publish-story').disabled = false;
+        UI.feedback('story-feedback', '');
+      } catch (error) {
+        UI.feedback('story-feedback', error.message, 'err');
+      }
+    });
+    const drop = $('#story-drop');
+    drop.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      drop.classList.add('is-over');
+    });
+    drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+    drop.addEventListener('drop', async (event) => {
+      event.preventDefault();
+      drop.classList.remove('is-over');
+      const file = event.dataTransfer.files && event.dataTransfer.files[0];
+      if (!file) return;
+      try {
+        state.storyData = await UI.fileToDataUrl(file, 1440, 0.88);
+        const preview = $('#story-preview');
+        preview.src = state.storyData;
+        preview.hidden = false;
+        $('#btn-publish-story').disabled = false;
+      } catch (error) {
+        UI.feedback('story-feedback', error.message, 'err');
+      }
+    });
+    $('#btn-publish-story').addEventListener('click', publishStory);
+  }
+
+  function openStoryModal() {
+    state.storyData = null;
+    $('#story-preview').hidden = true;
+    $('#story-preview').removeAttribute('src');
+    $('#story-caption').value = '';
+    $('#btn-publish-story').disabled = true;
+    UI.feedback('story-feedback', '');
+    UI.openModal('modal-story');
+  }
+
+  async function publishStory() {
+    if (!state.storyData) return;
+    const button = $('#btn-publish-story');
+    button.disabled = true;
+    button.textContent = 'Publication…';
+    try {
+      await API.post('/api/stories', {
+        data: state.storyData,
+        caption: $('#story-caption').value.trim(),
+      });
+      UI.closeModals();
+      UI.hideOverlayIfEmpty();
+      UI.toast('Story publiée ! Elle sera visible 24 h. ✨', 'ok');
+      await refreshStories();
+      switchView('stories');
+    } catch (error) {
+      UI.feedback('story-feedback', error.message, 'err');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Publier';
+    }
+  }
+
+  async function refreshStories(render = true) {
+    try {
+      const data = await API.get('/api/feed');
+      state.storyGroups = data.storyGroups || [];
+      state.inbox = data.recentSnaps || [];
+      if (render) renderStories();
+      renderInboxBadge();
+    } catch {
+      /* hors ligne : on garde l'affichage précédent */
+    }
+  }
+
+  function renderStories() {
+    const grid = $('#stories-grid');
+    const addCard =
+      '<button class="story-card add-story" id="story-add-card">' +
+      '<div><span>＋</span><p>Ajouter une story</p></div></button>';
+    const cards = state.storyGroups
+      .map((group, groupIndex) => {
+        const first = group.stories[0];
+        const author = group.user;
+        return (
+          '<button class="story-card' + (group.allViewed ? ' is-seen' : '') + '" data-group="' + groupIndex + '">' +
+          '<img src="' + API.mediaUrl(first.mediaUrl) + '" alt="Story de ' + UI.escapeHtml(author.displayName) + '" loading="lazy" />' +
+          (group.mine
+            ? '<span class="story-viewers">👁️ ' + new Set(group.stories.flatMap((s) => s.viewers || [])).size + '</span>'
+            : '') +
+          '<div class="story-card-foot">' +
+          UI.avatarHtml(author, 'xs') +
+          '<div><strong>' + (group.mine ? 'Ta story' : UI.escapeHtml(author.displayName)) + '</strong>' +
+          '<small>' + UI.timeAgo(first.createdAt) + ' · ' + group.stories.length + ' photo' + (group.stories.length > 1 ? 's' : '') + '</small></div>' +
+          '</div></button>'
+        );
+      })
+      .join('');
+    grid.innerHTML = addCard + cards;
+    $('#stories-empty').hidden = state.storyGroups.length > 0;
+    $('#story-add-card').addEventListener('click', openStoryModal);
+    for (const card of $$('.story-card[data-group]', grid)) {
+      card.addEventListener('click', () => {
+        const group = state.storyGroups[Number(card.dataset.group)];
+        if (!group) return;
+        openSnapViewer(group.stories, 0, {
+          title: group.mine ? 'Ta story' : group.user.displayName,
+          onClose: () => group.mine && showStoryViewers(group),
+        });
+      });
+    }
+  }
+
+  // --- Snaps en attente (badge dans la barre latérale) -----------------
+  function renderInboxBadge() {
+    const pending = state.inbox.filter((s) => s.to && s.to.includes(API.state.user.id) && !s.viewed);
+    const badge = $('#badge-unread');
+    const unreadMessages = state.friends.reduce((sum, f) => sum + (f.unread || 0), 0);
+    const total = pending.length + unreadMessages;
+    badge.hidden = total === 0;
+    badge.textContent = String(total);
+  }
+
+  // --- Lecteur de snaps / stories --------------------------------------
+  function openSnapViewer(items, index, options = {}) {
+    const overlayEl = $('#overlay');
+    overlayEl.hidden = false;
+    for (const modal of $$('.modal', overlayEl)) modal.hidden = true;
+    $('#snap-viewer').hidden = false;
+    state.viewer.items = items;
+    state.viewer.index = index || 0;
+    state.viewer.onClose = options.onClose || null;
+    state.viewer.duration = (items[state.viewer.index] && items[state.viewer.index].duration) || 5;
+    const first = items[0] || {};
+    const isStory = !!first.userId;
+    const author = first.fromUser || first.author || (isStory ? { displayName: 'Story', emoji: '✨', avatarColor: '#FFFC00' } : null);
+    $('#snap-author-name').textContent = options.title || (author ? author.displayName : 'Snap');
+    $('#snap-author-sub').textContent = options.subtitle ||
+      (isStory ? 'Story · visible 24 h' : 'Disparaît après lecture');
+    if (author) UI.applyAvatar($('#snap-author-avatar'), author);
+    showViewerItem();
+  }
+
+  function showViewerItem() {
+    const { items, index } = state.viewer;
+    const item = items[index];
+    if (!item) return closeSnapViewer();
+    const img = $('#snap-img');
+    const vid = $('#snap-vid');
+    const caption = $('#snap-caption');
+    const counter = $('#snap-counter');
+    const nav = $('.snap-nav');
+    const actions = $('#snap-actions');
+    const replay = $('#snap-replay');
+    const segsHost = $('#snap-progress');
+    segsHost.innerHTML = items.map(() => '<div class="snap-seg"><span></span></div>').join('');
+    const segs = $$('.snap-seg', segsHost);
+    segs.forEach((seg, i) => {
+      if (i < index) seg.classList.add('done');
+      else seg.classList.remove('done');
+    });
+    const progress = segs[index] ? segs[index].querySelector('span') : null;
+
+    clearInterval(state.viewer.timer);
+    vid.pause();
+    vid.hidden = true;
+    img.hidden = true;
+    replay.hidden = true;
+    actions.hidden = true;
+
+    const mediaUrl = API.mediaUrl(item.mediaUrl || item.mediaId ? item.mediaUrl || '/api/media/' + item.mediaId : '');
+    const isVideo = (item.kind === 'video') || /\.(webm|mp4|ogg)$/i.test(item.mediaUrl || '');
+    if (isVideo) {
+      vid.src = mediaUrl;
+      vid.hidden = false;
+      vid.play().catch(() => {});
+    } else {
+      img.src = mediaUrl;
+      img.hidden = false;
+    }
+    if (item.caption) {
+      caption.textContent = item.caption;
+      caption.hidden = false;
+    } else {
+      caption.hidden = true;
+    }
+    counter.textContent = items.length > 1 ? index + 1 + ' / ' + items.length : '';
+    nav.hidden = items.length < 2;
+
+    const duration = Math.max(1, item.duration || (item.userId ? 5 : 6)) * 1000;
+    state.viewer.startedAt = Date.now();
+    state.viewer.duration = duration;
+    state.viewer.paused = false;
+    if (progress) progress.style.width = '0%';
+    const backdrop = $('#snap-backdrop');
+    const isImage = !isVideo;
+    if (isImage) {
+      backdrop.style.backgroundImage = 'url("' + mediaUrl.replace(/"/g, '%22') + '")';
+    } else {
+      backdrop.style.backgroundImage = '';
+    }
+
+    // Marque comme ouvert (snap) ou vue (story)
+    if (item.userId) {
+      API.post('/api/stories/' + item.id + '/view').catch(() => {});
+    } else if (item.id && item.to) {
+      API.post('/api/snaps/' + item.id + '/open').catch(() => {});
+    }
+
+    const tick = () => {
+      if (state.viewer.paused) return;
+      const elapsed = Date.now() - state.viewer.startedAt;
+      const ratio = Math.min(1, elapsed / duration);
+      if (progress) progress.style.width = ratio * 100 + '%';
+      if (ratio >= 1) {
+        clearInterval(state.viewer.timer);
+        if (index < items.length - 1) {
+          state.viewer.index += 1;
+          showViewerItem();
+        } else if (item.to) {
+          API.post('/api/snaps/' + item.id + '/close').catch(() => {});
+          actions.hidden = false;
+          replay.hidden = false;
+          replay.onclick = () => {
+            actions.hidden = true;
+            showViewerItem();
+          };
+        } else {
+          closeSnapViewer();
+        }
+      }
+    };
+    state.viewer.timer = setInterval(tick, 100);
+
+    const content = $('#snap-content');
+    content.onpointerdown = () => {
+      if (!state.viewer.timer || state.viewer.paused) return;
+      state.viewer.paused = true;
+      state.viewer.pausedAt = Date.now();
+      if (!vid.hidden) vid.pause();
+    };
+    const resume = () => {
+      if (!state.viewer.paused) return;
+      state.viewer.startedAt += Date.now() - (state.viewer.pausedAt || Date.now());
+      state.viewer.paused = false;
+      if (!vid.hidden) vid.play().catch(() => {});
+    };
+    content.onpointerup = resume;
+    content.onpointerleave = resume;
+
+    $('#snap-next').onclick = () => {
+      if (index < items.length - 1) {
+        state.viewer.index += 1;
+        showViewerItem();
+      } else closeSnapViewer();
+    };
+    $('#snap-prev').onclick = () => {
+      if (index > 0) {
+        state.viewer.index -= 1;
+        showViewerItem();
+      }
+    };
+  }
+
+  function closeSnapViewer() {
+    clearInterval(state.viewer.timer);
+    const vid = $('#snap-vid');
+    vid.pause();
+    vid.removeAttribute('src');
+    $('#snap-viewer').hidden = true;
+    const onClose = state.viewer.onClose;
+    state.viewer.onClose = null;
+    if (onClose) {
+      setTimeout(() => {
+        onClose();
+        UI.hideOverlayIfEmpty();
+      }, 150);
+    } else {
+      UI.hideOverlayIfEmpty();
+      if (state.activeChat && state.view === 'chats') openChat(state.activeChat);
+    }
+    refreshStories(state.view === 'stories');
+  }
+
+  async function showStoryViewers(group) {
+    const story = group.stories.at(-1);
+    if (!story) return;
+    const list = $('#viewers-list');
+    list.innerHTML = '<p class="help">Chargement…</p>';
+    UI.openModal('modal-viewers');
+    try {
+      const data = await API.get('/api/stories/' + story.id + '/viewers');
+      if (!data.viewers.length) {
+        list.innerHTML = '<p class="help">Personne ne l’a encore vue. Reviens plus tard&nbsp;!</p>';
+        return;
+      }
+      list.innerHTML = data.viewers
+        .map((viewer) =>
+          '<div class="friend-row">' + UI.avatarHtml(viewer, 'sm') +
+          '<div class="friend-row-meta"><strong>' + UI.escapeHtml(viewer.displayName) + '</strong>' +
+          '<span>@' + UI.escapeHtml(viewer.username) + '</span></div></div>')
+        .join('');
+    } catch (error) {
+      list.innerHTML = '<p class="help">' + UI.escapeHtml(error.message) + '</p>';
+    }
+  }
+
+  // ====================================================================
+  // Vue : Amis
+  // ====================================================================
+  function bindFriendsView() {
+    $('#btn-add-friend').addEventListener('click', addFriend);
+    $('#add-friend-input').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') addFriend();
+    });
+    $('#btn-copy-code').addEventListener('click', async () => {
+      const ok = await UI.copyText(state.friendCode);
+      UI.toast(ok ? 'Code ami copié !' : state.friendCode, ok ? 'ok' : '');
+    });
+    $('#btn-copy-code-2').addEventListener('click', async () => {
+      const ok = await UI.copyText(state.friendCode);
+      UI.toast(ok ? 'Code ami copié !' : state.friendCode, ok ? 'ok' : '');
+    });
+  }
+
+  async function refreshFriends(options = {}) {
+    try {
+      const data = await API.get('/api/friends');
+      state.friends = data.friends || [];
+      state.incoming = data.incoming || [];
+      state.outgoing = data.outgoing || [];
+      state.friendCode = data.friendCode || state.friendCode;
+      renderFriends();
+      renderSidebarFriends();
+      renderChatList();
+      renderInboxBadge();
+      $('#friend-code-text').textContent = 'Ton code ami : ' + state.friendCode;
+      $('#settings-code').textContent = state.friendCode;
+      const requests = state.incoming.length;
+      $('#badge-requests').hidden = requests === 0;
+      $('#badge-requests').textContent = String(requests);
+      if (options.keepChat && state.activeChat && !friendById(state.activeChat)) {
+        state.activeChat = null;
+        $('#chat').hidden = true;
+        $('#chat-placeholder').hidden = false;
+      }
+    } catch (error) {
+      if (error.status === 401) return;
+      UI.toast(error.message, 'err');
+    }
+  }
+
+  function renderFriends() {
+    // Demandes reçues
+    const incoming = $('#incoming-list');
+    incoming.innerHTML = state.incoming
+      .map(
+        (item) =>
+          '<div class="friend-row" data-user="' + item.user.id + '">' +
+          UI.avatarHtml(item.user, 'sm') +
+          '<div class="friend-row-meta"><strong>' + UI.escapeHtml(item.user.displayName) + '</strong>' +
+          '<span>@' + UI.escapeHtml(item.user.username) + '</span></div>' +
+          '<div class="friend-row-actions">' +
+          '<button class="btn btn-primary btn-sm" data-action="accept">Accepter</button>' +
+          '<button class="btn btn-soft btn-sm" data-action="refuse">Refuser</button>' +
+          '</div></div>'
+      )
+      .join('');
+    for (const row of $$('.friend-row', incoming)) {
+      const userId = row.dataset.user;
+      $('[data-action="accept"]', row).addEventListener('click', () => respondFriend(userId, true));
+      $('[data-action="refuse"]', row).addEventListener('click', () => respondFriend(userId, false));
+    }
+    $('#incoming-empty').hidden = state.incoming.length > 0;
+    $('#count-incoming').textContent = String(state.incoming.length);
+
+    // Amis
+    const list = $('#friends-list');
+    list.innerHTML = state.friends
+      .map(
+        (friend) =>
+          '<div class="friend-row" data-user="' + friend.id + '">' +
+          UI.avatarHtml(friend, 'sm') +
+          '<div class="friend-row-meta"><strong>' + UI.escapeHtml(friend.displayName) + '</strong>' +
+          '<span>@' + UI.escapeHtml(friend.username) + '</span></div>' +
+          '<div class="friend-row-actions">' +
+          '<button class="btn btn-soft btn-sm" data-action="chat">Discuter</button>' +
+          '<button class="btn btn-soft btn-sm" data-action="snap">📸</button>' +
+          '</div></div>'
+      )
+      .join('');
+    for (const row of $$('.friend-row', list)) {
+      const friend = friendById(row.dataset.user);
+      $('[data-action="chat"]', row).addEventListener('click', async () => {
+        await switchView('chats');
+        openChat(friend.id);
+      });
+      $('[data-action="snap"]', row).addEventListener('click', () => {
+        switchView('camera');
+        state.snapTargets = [friend.id];
+        UI.toast('Prends un snap : ' + friend.displayName + ' est déjà sélectionné. 📸');
+      });
+    }
+    $('#friends-empty').hidden = state.friends.length > 0;
+    $('#count-friends').textContent = String(state.friends.length);
+
+    // Invitations envoyées
+    const outgoing = $('#outgoing-list');
+    outgoing.innerHTML = state.outgoing
+      .map(
+        (item) =>
+          '<div class="friend-row" data-user="' + item.user.id + '">' +
+          UI.avatarHtml(item.user, 'sm') +
+          '<div class="friend-row-meta"><strong>' + UI.escapeHtml(item.user.displayName) + '</strong>' +
+          '<span>En attente…</span></div>' +
+          '<div class="friend-row-actions"><button class="btn btn-soft btn-sm" data-action="cancel">Annuler</button></div>' +
+          '</div>'
+      )
+      .join('');
+    for (const row of $$('.friend-row', outgoing)) {
+      const userId = row.dataset.user;
+      $('[data-action="cancel"]', row).addEventListener('click', async () => {
+        try {
+          await API.post('/api/friends/remove', { userId });
+          UI.toast('Invitation annulée.');
+          refreshFriends();
+        } catch (error) {
+          UI.toast(error.message, 'err');
+        }
+      });
+    }
+    $('#outgoing-empty').hidden = state.outgoing.length > 0;
+    $('#count-outgoing').textContent = String(state.outgoing.length);
+  }
+
+  function renderSidebarFriends() {
+    const host = $('#sidebar-friends');
+    if (!state.friends.length) {
+      host.innerHTML = '<h4>Mes amis</h4><p class="help" style="padding:0 10px">Aucun ami pour l’instant.</p>';
+      return;
+    }
+    host.innerHTML =
+      '<h4>Mes amis · ' + state.friends.length + '</h4>' +
+      state.friends
+        .map(
+          (friend) =>
+            '<button class="mini-friend" data-id="' + friend.id + '">' +
+            UI.avatarHtml(friend, 'xs') +
+            '<span style="font-size:13.5px;font-weight:600">' + UI.escapeHtml(friend.displayName) + '</span>' +
+            (friend.unread ? '<span class="badge">' + friend.unread + '</span>' : '<span class="presence"></span>') +
+            '</button>'
+        )
+        .join('');
+    for (const button of $$('.mini-friend', host)) {
+      button.addEventListener('click', async () => {
+        await switchView('chats');
+        openChat(button.dataset.id);
+      });
+    }
+  }
+
+  async function addFriend() {
+    const input = $('#add-friend-input');
+    const value = input.value.trim();
+    if (!value) return;
+    UI.feedback('add-friend-feedback', 'Recherche…');
+    try {
+      const data = await API.post('/api/friends/add', { usernameOrCode: value });
+      if (data.accepted) {
+        UI.feedback('add-friend-feedback', 'Vous êtes maintenant amis avec @' + data.friend.username + ' ! 🎉', 'ok');
+      } else {
+        UI.feedback('add-friend-feedback', 'Invitation envoyée à @' + data.invitation.user.username + ' ✔', 'ok');
+      }
+      input.value = '';
+      await refreshFriends();
+      await refreshStories(false);
+    } catch (error) {
+      UI.feedback('add-friend-feedback', error.message, 'err');
+    }
+  }
+
+  async function respondFriend(userId, accept) {
+    try {
+      await API.post('/api/friends/respond', { userId, accept });
+      UI.toast(accept ? 'Amitié acceptée ! 🎉' : 'Demande refusée.');
+      await refreshFriends();
+      await refreshStories(false);
+    } catch (error) {
+      UI.toast(error.message, 'err');
+    }
+  }
+
+  // ====================================================================
+  // Paramètres / profil
+  // ====================================================================
+  function bindSettings() {
+    $('#avatar-colors').innerHTML = AVATAR_COLORS
+      .map((color) => '<button class="swatch" data-color="' + color + '" style="background:' + color + '" aria-label="Couleur ' + color + '"></button>')
+      .join('');
+    $('#avatar-emojis').innerHTML = AVATAR_EMOJIS
+      .map((emoji) => '<button data-emoji="' + emoji + '">' + emoji + '</button>')
+      .join('');
+    for (const button of $$('#avatar-colors .swatch')) {
+      button.addEventListener('click', () => {
+        state.settingsDraft.avatarColor = button.dataset.color;
+        $('#settings-avatar').style.background = button.dataset.color;
+        markSettingsSelection();
+      });
+    }
+    for (const button of $$('#avatar-emojis button')) {
+      button.addEventListener('click', () => {
+        state.settingsDraft.emoji = button.dataset.emoji;
+        $('#settings-avatar').textContent = button.dataset.emoji;
+        markSettingsSelection();
+      });
+    }
+    $('#btn-save-profile').addEventListener('click', saveProfile);
+    $('#btn-logout').addEventListener('click', logout);
+  }
+
+  function markSettingsSelection() {
+    for (const button of $$('#avatar-colors .swatch')) {
+      button.classList.toggle('is-active', button.dataset.color === state.settingsDraft.avatarColor);
+    }
+    for (const button of $$('#avatar-emojis button')) {
+      button.classList.toggle('is-active', button.dataset.emoji === state.settingsDraft.emoji);
+    }
+  }
+
+  function openSettings() {
+    const user = API.state.user;
+    if (!user) return;
+    state.settingsDraft = {
+      displayName: user.displayName,
+      bio: user.bio || '',
+      emoji: user.emoji,
+      avatarColor: user.avatarColor,
+    };
+    $('#settings-name').value = user.displayName;
+    $('#settings-bio').value = user.bio || '';
+    $('#settings-avatar').textContent = user.emoji;
+    $('#settings-avatar').style.background = user.avatarColor;
+    $('#settings-code').textContent = state.friendCode || '—';
+    UI.feedback('settings-feedback', '');
+    markSettingsSelection();
+    UI.openModal('modal-settings');
+  }
+
+  async function saveProfile() {
+    const name = $('#settings-name').value.trim();
+    if (!name) {
+      UI.feedback('settings-feedback', 'Le nom affiché ne peut pas être vide.', 'err');
+      return;
+    }
+    try {
+      const data = await API.patch('/api/me', {
+        displayName: name,
+        bio: $('#settings-bio').value.trim(),
+        emoji: state.settingsDraft.emoji,
+        avatarColor: state.settingsDraft.avatarColor,
+      });
+      API.state.user = data.user;
+      applyMe();
+      UI.closeModals();
+      UI.hideOverlayIfEmpty();
+      UI.toast('Profil enregistré ✔', 'ok');
+    } catch (error) {
+      UI.feedback('settings-feedback', error.message, 'err');
+    }
+  }
+
+  // ====================================================================
+  // Superposition / fermeture
+  // ====================================================================
+  function bindOverlay() {
+    for (const button of $$('[data-back]')) {
+      button.addEventListener('click', () => {
+        const modal = button.closest('.modal');
+        UI.closeModals();
+        UI.hideOverlayIfEmpty();
+        void modal;
+      });
+    }
+    for (const button of $$('[data-close]')) {
+      button.addEventListener('click', () => {
+        UI.closeModals();
+        UI.hideOverlayIfEmpty();
+      });
+    }
+    $('#overlay').addEventListener('click', (event) => {
+      if (event.target.id === 'overlay') {
+        UI.closeModals();
+        UI.hideOverlayIfEmpty();
+      }
+    });
+    $('#snap-close').addEventListener('click', closeSnapViewer);
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (!$('#snap-viewer').hidden) closeSnapViewer();
+      else {
+        UI.closeModals();
+        UI.hideOverlayIfEmpty();
+      }
+    });
+    window.addEventListener('beforeunload', () => Camera.stop());
+
+    window.addEventListener('snaap:session-expired', () => {
+      UI.toast('Ta session a expiré. Reconnecte-toi.', 'err');
+      showAuth();
+    });
+    window.addEventListener('snaap:connection', (event) => {
+      const online = event.detail.online;
+      $('#conn-dot').classList.toggle('off', !online);
+      $('#conn-label').textContent = online ? 'Connecté' : 'Hors ligne';
+    });
+  }
+})();
