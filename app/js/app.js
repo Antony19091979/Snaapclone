@@ -279,7 +279,18 @@
       $('#camera-toolbar').hidden = false;
       $('#camera-topbar').hidden = false;
     } catch (error) {
-      UI.toast(error.message || "Impossible d'accéder à la caméra.", 'err');
+      const name = (error && error.name) || '';
+      const message =
+        name === 'NotAllowedError'
+          ? 'Accès à la caméra refusé. Autorise la caméra dans Windows, ou importe une image.'
+          : name === 'NotFoundError' || name === 'OverconstrainedError'
+            ? "Aucune caméra détectée. Tu peux importer une image à la place."
+            : "Impossible d'accéder à la caméra. Tu peux importer une image à la place.";
+      UI.toast(message, 'err');
+      // L'utilisateur peut toujours importer une image
+      $('#camera-empty').hidden = false;
+      $('#camera-toolbar').hidden = false;
+      $('#camera-topbar').hidden = false;
     }
   }
 

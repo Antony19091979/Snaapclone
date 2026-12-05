@@ -182,12 +182,9 @@ class Store {
     });
     if (this.snaps.length !== snapsBefore) changed = true;
 
-    const sessionsBefore = Object.keys(this.sessions[0] || {}).length;
-    const current = this.sessions[0] && typeof this.sessions[0] === 'object' && !Array.isArray(this.sessions[0]);
-    if (Array.isArray(this.sessions)) {
-      this.sessions = this.sessions.filter((s) => s.createdAt + 30 * day > now);
-      if (this.sessions.length !== sessionsBefore) changed = true;
-    }
+    const sessionsBefore = this.sessions.length;
+    this.sessions = this.sessions.filter((s) => s.createdAt + 30 * day > now);
+    if (this.sessions.length !== sessionsBefore) changed = true;
 
     if (mediaToDelete.size) {
       for (const id of mediaToDelete) {
@@ -207,7 +204,6 @@ class Store {
     }
 
     if (changed) this.persist();
-    void current;
   }
 }
 

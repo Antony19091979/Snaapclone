@@ -7,7 +7,9 @@ Prends un snap, publie une story, discute — et tout disparaît, comme il se do
 
 ## Télécharger
 
-Rends-toi dans la section **[Releases](../../releases)** du dépôt et choisis :
+**[⬇️ Télécharger Snaap 1.0.0 pour Windows 11](../../releases/latest)**
+
+Choisis ensuite :
 
 | Fichier | Pour qui ? |
 | --- | --- |
