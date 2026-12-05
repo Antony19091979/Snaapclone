@@ -1,7 +1,7 @@
 // main.js — Application de bureau Snaap pour Windows 11
 'use strict';
 
-const { app, BrowserWindow, shell, Menu, dialog } = require('electron');
+const { app, BrowserWindow, shell, Menu, dialog, session, systemPreferences } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -48,6 +48,50 @@ async function startBackend() {
   wsServer = attachRealtime(backend.server, backend);
 
   return backend.port();
+}
+
+// ---------------------------------------------------------------------------
+// Caméra : autorise explicitement nos pages locales (Windows 11 exige que
+// l'application de bureau soit autorisée dans Confidentialité → Caméra).
+// ---------------------------------------------------------------------------
+function configureCameraPermissions(port) {
+  const origin = `http://127.0.0.1:${port}`;
+  const allowed = new Set(['media', 'camera', 'microphone', 'audioCapture', 'videoCapture', 'fullscreen', 'notifications']);
+  try {
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+      const url = (details && details.requestingUrl) || (webContents && webContents.getURL()) || '';
+      const internal = url.startsWith(origin) || url.startsWith('file://');
+      if (allowed.has(permission) && internal) {
+        callback(true);
+        return;
+      }
+      callback(false);
+    });
+    session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+      const originOk = (requestingOrigin || '').startsWith(origin);
+      void details;
+      return Boolean(originOk && allowed.has(permission));
+    });
+    session.defaultSession.setDevicePermissionHandler((details) => {
+      // Autorise les périphériques média (caméra) pour l'origine locale de Snaap
+      return String(details.origin || '').startsWith(origin) &&
+        ['videoinput', 'audioinput'].includes(details.deviceType);
+    });
+  } catch (error) {
+    log('Permissions caméra : ' + error.message);
+  }
+  // Côté Windows, on vérifie que l'accès n'est pas bloqué par le système.
+  try {
+    if (process.platform === 'win32' && systemPreferences.getMediaAccessStatus) {
+      const status = systemPreferences.getMediaAccessStatus('camera');
+      log('Statut caméra Windows : ' + status);
+      if (status === 'not-determined' && systemPreferences.askForMediaAccess) {
+        systemPreferences.askForMediaAccess('camera').then((ok) => log('Autorisation caméra demandée : ' + ok));
+      }
+    }
+  } catch (error) {
+    log('Statut caméra : ' + error.message);
+  }
 }
 
 function buildMenu() {
@@ -106,7 +150,7 @@ function buildMenu() {
             dialog.showMessageBox(mainWindow, {
               type: 'info',
               title: 'À propos de Snaap',
-              message: 'Snaap 1.1.0',
+              message: 'Snaap 1.2.0',
               detail:
                 'La messagerie éphémère française.\n\n' +
                 'Snaps, stories et discussions — tes souvenirs disparaissent, pas tes amis. 💛\n\n' +
@@ -159,9 +203,33 @@ function openDuoWindow() {
   duoWindow.loadURL(`http://127.0.0.1:${currentPort}/duo.html`);
 }
 
+// Statut de l'autorisation caméra côté Windows (facultatif, visible dans le diagnostic)
+function registerCameraIpc() {
+  const { ipcMain } = require('electron');
+  ipcMain.handle('snaap:camera-status', () => {
+    try {
+      if (process.platform === 'win32' && systemPreferences.getMediaAccessStatus) {
+        return systemPreferences.getMediaAccessStatus('camera');
+      }
+      return 'inconnu';
+    } catch {
+      return 'inconnu';
+    }
+  });
+  ipcMain.handle('snaap:open-camera-settings', () => {
+    if (process.platform === 'win32') {
+      shell.openExternal('ms-settings:privacy-webcam');
+      return true;
+    }
+    return false;
+  });
+}
+
 async function createWindow() {
   const port = await startBackend();
   currentPort = port;
+
+  configureCameraPermissions(port);
 
   mainWindow = new BrowserWindow({
     width: 1240,
@@ -209,6 +277,7 @@ async function createWindow() {
 
 app.whenReady().then(async () => {
   app.setAppUserModelId('fr.snaap.messagerie');
+  registerCameraIpc();
   buildMenu();
   try {
     await createWindow();

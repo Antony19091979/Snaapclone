@@ -79,7 +79,7 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: Snaap ${{ steps.version.outputs.version }} — Windows 11
           body: |
-            ## Snaap 1.1.0 — la messagerie éphémère, en français 🇫🇷
+            ## Snaap 1.2.0 — la messagerie éphémère, en français 🇫🇷
 
             ### Quelle version télécharger ?
             | Fichier | Pour qui ? |
@@ -92,12 +92,15 @@ jobs:
             - ✨ **Stories** : publiées pour tes amis, visibles 24 h
             - 💬 **Discussions** : messages qui disparaissent après 24 h, indicateur « écrit… »
             - 👥 **Amis** : recherche par pseudo ou par code ami, demandes à accepter
-            - 🤖 **Caméra** : aperçu webcam affiché en direct, minuteur, filtres, import d'image, flash
+            - 🤖 **Caméra** : aperçu webcam affiché en direct, minuteur, import d'image, flash, diagnostic intégré
+            - 🎭 **18 effets** : filtres, couronne et chapeau 3D, visière AR, vision thermique et portrait flou (IA)
             - 🪟 **Mode Duo** : deux comptes côte à côte dans la même fenêtre, séparateur déplaçable
             - 🔒 **100 % local** : tout reste sur ton ordinateur, aucun serveur externe
 
-            ### Nouveautés de la 1.1.0
-            - Correctif caméra : l'aperçu vidéo s'affiche maintenant vraiment dès l'activation.
+            ### Nouveautés de la 1.2.0
+            - Caméra robuste : liste des caméras, contraintes en cascade, diagnostic pas à pas, bouton « Réessayer ».
+            - 18 effets : filtres, accessoires 3D, réalité augmentée et effets IA (portrait flou, vision thermique, pixel art, BD).
+            - Moteur maison de suivi du visage et de rendu 3D, 100 % local et gratuit ; IA avancée facultative.
             - Mode Duo : deux sessions indépendantes dans une seule fenêtre, partagée en deux.
 
             > Windows 11 peut afficher un avertissement SmartScreen car l'application n'est pas signée par un certificat payant.

@@ -55,7 +55,7 @@
   }
 
   async function init() {
-    $('#auth-version').textContent = 'v1.1.0';
+    $('#auth-version').textContent = 'v1.2.0';
     bindAuth();
     bindNavigation();
     bindCameraView();
@@ -221,6 +221,7 @@
     for (const link of $$('[data-goto]')) {
       link.addEventListener('click', () => switchView(link.dataset.goto));
     }
+    observeCameraStage();
     $('#btn-settings').addEventListener('click', openSettings);
     $('#me-avatar').addEventListener('click', openSettings);
   }
@@ -229,10 +230,14 @@
     state.view = view;
     for (const item of $$('.nav-item')) item.classList.toggle('is-active', item.dataset.view === view);
     for (const section of $$('.view')) section.classList.toggle('is-active', section.id === 'view-' + view);
+    if (view !== 'camera') {
+      $('#fx-panel').hidden = true;
+    }
     if (view !== 'camera' && Camera.isRunning()) {
       Camera.stop();
       camera.active = false;
       $('#camera-preview').hidden = true;
+      $('#camera-preview').classList.remove('is-live');
       $('#camera-live').hidden = true;
       if (!camera.captured) {
         $('#camera-empty').hidden = false;
@@ -276,11 +281,45 @@
       $('#btn-flash').classList.toggle('is-on', Camera.state.flash);
     });
     $('#btn-filter').addEventListener('click', () => {
-      const names = ['Aucun', 'Sépia', 'Noir & blanc', 'Vif', 'Doux'];
-      const next = Camera.applyFilterValue((Camera.state.filter + 1) % names.length);
-      $('#filter-label').textContent = names[next];
-      $('#btn-filter').classList.toggle('is-on', next !== 0);
+      const next = Camera.applyFilterValue((Camera.state.filterIndex + 1) % Camera.FILTERS.length);
+      syncFilterUI(next);
     });
+    $('#btn-effects').addEventListener('click', () => toggleFxPanel());
+    $('#fx-close').addEventListener('click', () => toggleFxPanel(false));
+    $('#btn-cam-settings').addEventListener('click', openCameraSettings);
+    $('#fx-advanced').addEventListener('click', enableAdvancedIA);
+    $('#btn-ar-toggle').addEventListener('click', () => {
+      const enabled = Camera.setArEnabled(!Camera.state.arEnabled);
+      $('#ar-label').textContent = enabled ? 'AR active' : 'AR coupée';
+      $('#btn-ar-toggle').classList.toggle('is-off', !enabled);
+      UI.toast(enabled ? 'Réalité augmentée activée.' : 'Réalité augmentée coupée.', 'ok');
+    });
+    $('#cam-mirror').addEventListener('change', (e) => Camera.setMirror(e.target.checked));
+    $('#cam-track').addEventListener('change', (e) => Camera.setTrackFace(e.target.checked));
+    $('#cam-ar').addEventListener('change', (e) => {
+      Camera.setArEnabled(e.target.checked);
+      $('#ar-label').textContent = e.target.checked ? 'AR active' : 'AR coupée';
+      $('#btn-ar-toggle').classList.toggle('is-off', !e.target.checked);
+    });
+    $('#cam-quality').addEventListener('change', (e) => {
+      Camera.setQuality(Number(e.target.value));
+      UI.toast('Fluidité : ' + e.target.options[e.target.selectedIndex].text, 'ok');
+    });
+    $('#cam-device-select').addEventListener('change', async (e) => {
+      try {
+        await Camera.start({ deviceId: e.target.value });
+        UI.toast('Caméra changée.', 'ok');
+      } catch (error) {
+        UI.toast(Camera.describeError(error), 'err');
+      }
+    });
+    $('#btn-cam-retry').addEventListener('click', async () => {
+      UI.closeModal && UI.closeModal('modal-camera-settings');
+      await activateCamera();
+      await fillCameraDevices();
+    });
+    $('#btn-cam-diagnose').addEventListener('click', runCameraDiagnostic);
+    buildFxList();
     $('#btn-retake').addEventListener('click', resetCapture);
     $('#btn-send-snap').addEventListener('click', () => openSendModal(camera.captured));
     $('#btn-confirm-send').addEventListener('click', confirmSendSnap);
@@ -297,39 +336,193 @@
   }
 
   async function activateCamera() {
+    const startButton = $('#btn-camera-start');
+    if (startButton) {
+      startButton.disabled = true;
+      startButton.textContent = 'Démarrage de la caméra…';
+    }
     try {
+      if (window.SnapIA && !window.SnapIA.isReady()) {
+        try { window.SnapIA.init(); } catch (e) { void e; }
+      }
       await Camera.start();
       camera.active = true;
-      // Le conteneur d'aperçu doit être visible, sinon la vidéo reste masquée
       $('#camera-preview').hidden = false;
+      $('#camera-preview').classList.add('is-live');
       $('#camera-empty').hidden = true;
       $('#camera-photo').hidden = true;
       $('#camera-photo').removeAttribute('src');
-      $('#camera-live').hidden = false;
+      $('#camera-live').hidden = true; // la vidéo est rendue dans le canvas
       $('#camera-toolbar').hidden = false;
       $('#camera-topbar').hidden = false;
       $('#camera-caption').hidden = true;
+      $('#camera-fallback-note') && ($('#camera-fallback-note').hidden = true);
+      updateProviderBadge();
+      adaptQualityToStage();
+      await fillCameraDevices();
+      const note = $('#camera-fallback-note');
+      if (note) note.hidden = true;
     } catch (error) {
-      const name = (error && error.name) || '';
-      const message =
-        name === 'NotAllowedError'
-          ? 'Accès à la caméra refusé. Autorise la caméra dans Windows, ou importe une image.'
-          : name === 'NotFoundError' || name === 'OverconstrainedError'
-            ? "Aucune caméra détectée. Tu peux importer une image à la place."
-            : "Impossible d'accéder à la caméra. Tu peux importer une image à la place.";
-      UI.toast(message, 'err');
-      // La caméra n'est pas disponible : on laisse l'import d'image accessible
       camera.active = false;
       $('#camera-preview').hidden = true;
+      $('#camera-preview').classList.remove('is-live');
       $('#camera-empty').hidden = false;
       $('#camera-toolbar').hidden = true;
       $('#camera-topbar').hidden = true;
-      cameraFallbackMessage();
+      $('#fx-panel').hidden = true;
+      cameraFallbackMessage(Camera.describeError(error));
+      UI.toast(Camera.describeError(error), 'err');
+      openCameraSettings({ quiet: true });
+      const out = $('#cam-diag-out');
+      if (out) out.textContent = 'Dernière erreur : ' + Camera.describeError(error);
+    } finally {
+      if (startButton) {
+        startButton.disabled = false;
+        startButton.textContent = 'Activer la webcam';
+      }
+    }
+  }
+
+  // Libellé du moteur affiché sur l'aperçu
+  function updateProviderBadge() {
+    const badge = $('#cam-provider');
+    if (!badge) return;
+    const provider = (window.SnapIA && window.SnapIA.provider) || 'local';
+    badge.textContent = provider === 'mediapipe' ? 'IA avancée (MediaPipe) + moteur AR' : 'Moteur AR et IA locaux';
+    badge.hidden = false;
+  }
+
+  // --- Effets : carrousel -------------------------------------------------
+  function buildFxList() {
+    const list = $('#fx-list');
+    if (!list) return;
+    const tags = {
+      'Classiques': 'Filtre',
+      'Réalité augmentée': '3D',
+      'Intelligence artificielle': 'IA',
+    };
+    list.innerHTML = Camera.FILTERS.map((f, i) => {
+      return (
+        '<button class="fx-item' + (i === Camera.state.filterIndex ? ' is-active' : '') + '" data-fx="' + i + '">' +
+        '<span class="fx-emoji">' + f.emoji + '</span>' +
+        '<span class="fx-name">' + UI.escapeHtml(f.label) + '</span>' +
+        '<span class="fx-tag">' + (tags[f.group] || f.group) + '</span>' +
+        '</button>'
+      );
+    }).join('');
+    for (const item of $$('.fx-item', list)) {
+      item.addEventListener('click', () => {
+        const index = Number(item.dataset.fx);
+        Camera.applyFilterValue(index);
+        syncFilterUI(index);
+        const effect = Camera.FILTERS[index];
+        const needs = effect.group !== 'Classiques';
+        if (needs && !Camera.state.trackFace) {
+          UI.toast('Active le suivi du visage dans les réglages pour cet effet.', 'err');
+        }
+        for (const el of $$('.fx-item', list)) el.classList.toggle('is-active', Number(el.dataset.fx) === index);
+      });
+    }
+  }
+
+  function syncFilterUI(index) {
+    const effect = Camera.FILTERS[index] || Camera.FILTERS[0];
+    $('#filter-label').textContent = effect.label;
+    $('#btn-filter').classList.toggle('is-on', index !== 0);
+    for (const el of $$('.fx-item')) el.classList.toggle('is-active', Number(el.dataset.fx) === index);
+  }
+
+  function toggleFxPanel(force) {
+    const panel = $('#fx-panel');
+    if (!panel) return;
+    const show = force === undefined ? panel.hidden : force;
+    panel.hidden = !show;
+    if (show) {
+      // On recentre le carrousel sur l'effet courant
+      const active = $('.fx-item.is-active');
+      if (active && active.scrollIntoView) active.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
+  }
+
+  // --- Réglages caméra + diagnostic ---------------------------------------
+  async function openCameraSettings(options = {}) {
+    $('#cam-mirror').checked = Camera.state.mirror;
+    $('#cam-track').checked = Camera.state.trackFace;
+    $('#cam-ar').checked = Camera.state.arEnabled;
+    $('#cam-quality').value = String(Camera.state.quality);
+    await fillCameraDevices();
+    if (!options.quiet) UI.openModal('modal-camera-settings');
+    else UI.openModal('modal-camera-settings');
+  }
+
+  async function fillCameraDevices() {
+    const select = $('#cam-device-select');
+    if (!select) return;
+    const devices = await Camera.listDevices();
+    if (!devices.length) {
+      select.innerHTML = '<option value="">Aucune caméra détectée</option>';
+      return;
+    }
+    select.innerHTML = devices
+      .map((d, i) => {
+        const label = d.label || 'Caméra ' + (i + 1);
+        const selected = d.deviceId && d.deviceId === Camera.state.deviceId ? ' selected' : '';
+        return '<option value="' + UI.escapeHtml(d.deviceId) + '"' + selected + '>' + UI.escapeHtml(label) + '</option>';
+      })
+      .join('');
+  }
+
+  async function runCameraDiagnostic() {
+    const out = $('#cam-diag-out');
+    if (out) out.textContent = 'Test en cours…';
+    try {
+      const report = await Camera.diagnose();
+      const lines = [
+        'Contexte        : ' + report.contexte,
+        'API caméra      : ' + (report.mediaDevices ? 'disponible ✔' : 'indisponible ✘'),
+        'Moteur AR       : ' + (report.moteurAR ? 'chargé ✔' : 'absent ✘'),
+        'Moteur IA       : ' + (report.moteurIA ? 'chargé ✔' : 'absent ✘'),
+        'Caméras         : ' + (report.caméras.length ? '' : 'aucune'),
+        ...report.caméras.map((c) => '  ' + c.index + '. ' + c.nom + '  ' + c.id),
+        'Flux vidéo      : ' + report.flux,
+        'Résolution      : ' + report.image,
+        'Erreur          : ' + (report.erreur || 'aucune'),
+      ];
+      if (out) out.textContent = lines.join('\n');
+    } catch (error) {
+      if (out) out.textContent = 'Le test a échoué : ' + (error && error.message ? error.message : error);
+    }
+  }
+
+  // --- IA avancée à la demande ------------------------------------------
+  async function enableAdvancedIA() {
+    const status = $('#fx-status');
+    const button = $('#fx-advanced');
+    if (!window.SnapIA || !window.SnapIA.loadAdvanced) {
+      UI.toast("L'IA avancée n'est pas disponible dans cette version.", 'err');
+      return;
+    }
+    button.disabled = true;
+    const previous = status.textContent;
+    status.textContent = 'Téléchargement du modèle de visage (une seule fois)…';
+    try {
+      await window.SnapIA.loadAdvanced();
+      window.SnapIA.setMode('auto');
+      updateProviderBadge();
+      status.textContent = 'IA avancée active : suivi précis du visage. Le traitement reste sur ton PC.';
+      UI.toast('IA avancée activée : suivi du visage plus précis.', 'ok');
+    } catch (error) {
+      window.SnapIA.setMode('local');
+      status.textContent = previous;
+      UI.toast("IA avancée indisponible (hors ligne ?). On garde le moteur local.", 'err');
+      void error;
+    } finally {
+      button.disabled = false;
     }
   }
 
   // Propose clairement le secours « importer une image » quand la caméra échoue
-  function cameraFallbackMessage() {
+  function cameraFallbackMessage(message) {
     const el = $('#camera-empty');
     if (!el) return;
     let note = $('#camera-fallback-note');
@@ -337,12 +530,23 @@
       note = document.createElement('p');
       note.id = 'camera-fallback-note';
       note.className = 'camera-fallback-note';
-      note.textContent = 'Caméra indisponible ? Tu peux importer une image ou glisser-déposer une photo ici.';
       const actions = el.querySelector('.camera-actions');
       if (actions) actions.insertAdjacentElement('afterend', note);
       else el.appendChild(note);
     }
+    note.textContent = message || 'Caméra indisponible ? Tu peux importer une image ou glisser-déposer une photo ici.';
     note.hidden = false;
+    // Bouton « Réessayer » à côté de l'import
+    let retry = $('#btn-camera-retry');
+    if (!retry) {
+      retry = document.createElement('button');
+      retry.id = 'btn-camera-retry';
+      retry.className = 'btn btn-soft';
+      retry.textContent = 'Réessayer';
+      retry.addEventListener('click', () => activateCamera());
+      const actions = el.querySelector('.camera-actions');
+      if (actions) actions.appendChild(retry);
+    }
   }
 
   async function onImportFile(event) {
@@ -387,6 +591,7 @@
   function showCapture(dataUrl) {
     Camera.stop();
     camera.active = false;
+    $('#fx-panel').hidden = true;
     camera.captured = dataUrl;
     // Si l'import vient d'ailleurs (glisser-déposer, autre vue), on revient
     // sur l'appareil photo pour montrer la capture et le bouton « Envoyer ».
@@ -396,7 +601,10 @@
       state.view = 'camera';
     }
     $('#camera-preview').hidden = false;
+    $('#camera-preview').classList.remove('is-live');
     $('#camera-live').hidden = true;
+    const badge = $('#cam-provider');
+    if (badge) badge.hidden = true;
     const photo = $('#camera-photo');
     photo.src = dataUrl;
     photo.hidden = false;
@@ -418,6 +626,46 @@
     $('#camera-empty').hidden = false;
     $('#camera-preview').hidden = false;
     activateCamera();
+  }
+
+  // Adapte automatiquement la charge quand la fenêtre est étroite
+  // (mode Duo, petite fenêtre) : le rendu AR reste fluide sur tout PC.
+  function adaptQualityToStage() {
+    const stage = $('#camera-stage');
+    if (!stage) return;
+    const w = stage.getBoundingClientRect().width;
+    const isDuo = document.body.classList.contains('is-duo-pane');
+    const small = w < 560 || isDuo;
+    if (!small) return;
+    // Très petit panneau : mode économique, sinon mode équilibré.
+    const level = w < 470 ? 0.25 : 0.5;
+    if (Camera.state.quality !== level) {
+      Camera.setQuality(level);
+      const select = $('#cam-quality');
+      if (select) select.value = String(level);
+    }
+  }
+
+  // Redimensionnement : le canvas d'aperçu doit suivre la taille de la scène
+  function observeCameraStage() {
+    const stage = $('#camera-stage');
+    if (!stage || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (!Camera.isRunning()) return;
+      // Redessine immédiatement avec la bonne taille
+      if (Camera.state.renderer) {
+        const canvas = $('#camera-canvas');
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const h = Math.max(320, Math.round(rect.height * dpr));
+        const w = Math.round((h * 3) / 4);
+        if (canvas && (canvas.width !== w || canvas.height !== h)) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+      }
+    });
+    observer.observe(stage);
   }
 
   // --- Envoi de snap ----------------------------------------------------

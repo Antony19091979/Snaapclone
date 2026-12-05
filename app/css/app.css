@@ -1340,3 +1340,137 @@ body.is-duo-pane .duo-link { display: none; }
   margin-bottom: 6px;
 }
 .auth-duo:hover { text-decoration: underline; }
+
+/* ====================================================================
+   APPARIEL PHOTO 1.2 — aperçu canvas, effets AR/3D/IA, réglages
+   ==================================================================== */
+.camera-preview { place-items: stretch; }
+.camera-canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  background: #000;
+}
+.camera-preview.is-live #camera-photo { display: none; }
+.camera-preview:not(.is-live) #camera-canvas { display: none; }
+.camera-preview video { display: none; } /* la vidéo alimente le canvas */
+.camera-preview img:not(#camera-photo) { display: block; }
+
+.cam-badge {
+  position: absolute;
+  left: 14px;
+  bottom: 112px;
+  z-index: 4;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(10, 12, 18, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: var(--flou);
+  color: #cfe6ff;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+}
+
+/* Interrupteur AR dans la barre du haut */
+.pill .pill-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #6ef3a0;
+  box-shadow: 0 0 10px #6ef3a0;
+}
+.pill.is-off .pill-dot { background: #7b8595; box-shadow: none; }
+
+/* ---------- Carrousel d'effets ---------- */
+.fx-panel {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 112px; /* au-dessus de la barre de capture (obturateur) */
+  z-index: 6;
+  background: linear-gradient(180deg, rgba(9, 11, 17, 0.05), rgba(9, 11, 17, 0.9) 22%);
+  padding: 8px 12px 10px;
+  animation: fx-in 180ms ease-out;
+}
+@keyframes fx-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.fx-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: #fff; }
+.fx-head strong { font-size: 13.5px; }
+.fx-sub { color: var(--texte-doux); font-size: 11px; flex: 1; }
+.fx-list {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+}
+.fx-item {
+  flex: 0 0 auto;
+  width: 74px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 21, 30, 0.82);
+  color: #dfe4ee;
+  padding: 7px 5px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  scroll-snap-align: center;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+.fx-item:hover { transform: translateY(-2px); background: rgba(26, 30, 42, 0.92); }
+.fx-item.is-active { border-color: var(--jaune); background: rgba(255, 252, 0, 0.12); box-shadow: 0 0 0 1px rgba(255, 252, 0, 0.35) inset; }
+.fx-item .fx-emoji { font-size: 19px; line-height: 1; }
+.fx-item .fx-name { font-size: 9.5px; font-weight: 600; text-align: center; line-height: 1.15; }
+.fx-item .fx-tag {
+  font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.4px;
+  color: #8fa3bf; border: 1px solid rgba(143, 163, 191, 0.35);
+  border-radius: 6px; padding: 1px 4px;
+}
+.fx-item.is-active .fx-tag { color: #14161c; background: var(--jaune); border-color: transparent; }
+.fx-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--texte-doux); font-size: 11px; }
+.btn-sm { padding: 5px 10px; font-size: 11.5px; }
+
+/* ---------- Réglages caméra ---------- */
+.cam-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; padding: 11px 2px; border-bottom: 1px solid var(--bordure);
+  font-size: 14px; color: var(--texte);
+}
+.switch { position: relative; display: inline-flex; width: 44px; height: 26px; }
+.switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
+.switch span {
+  width: 44px; height: 26px; border-radius: 999px;
+  background: #2a3040; border: 1px solid var(--bordure);
+  transition: background 160ms ease; position: relative;
+}
+.switch span::after {
+  content: ''; position: absolute; top: 3px; left: 3px;
+  width: 18px; height: 18px; border-radius: 50%; background: #cfd6e2;
+  transition: transform 160ms ease, background 160ms ease;
+}
+.switch input:checked + span { background: var(--jaune); border-color: transparent; }
+.switch input:checked + span::after { transform: translateX(18px); background: #14161c; }
+
+.cam-diag { margin-top: 14px; border: 1px solid var(--bordure); border-radius: 14px; padding: 12px; background: rgba(255,255,255,0.02); }
+.cam-diag-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.cam-diag pre {
+  margin: 0; font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px; line-height: 1.5; color: #b9c6d8;
+  white-space: pre-wrap; max-height: 210px; overflow: auto;
+}
+
+@media (max-height: 640px) {
+  .fx-panel { bottom: 100px; padding-top: 10px; padding-bottom: 10px; }
+  .fx-item { width: 74px; padding: 7px 5px 6px; }
+  .fx-item .fx-emoji { font-size: 20px; }
+}
+body.is-duo-pane .fx-panel { bottom: 96px; }
+
+/* Version compacte en mode Duo */
+body.is-duo-pane .fx-item { width: 72px; }
+body.is-duo-pane .fx-sub { display: none; }
+body.is-duo-pane .cam-badge { display: none; }

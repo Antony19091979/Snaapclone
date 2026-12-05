@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ws: http:;" />
+        content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob: mediastream:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; connect-src 'self' ws: http: https://cdn.jsdelivr.net https://storage.googleapis.com;" />
   <title>Snaap — Messagerie éphémère</title>
   <link rel="stylesheet" href="css/app.css" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -158,7 +158,7 @@
     <p class="auth-legal">
       <a class="auth-duo" href="duo.html">Tester à deux comptes sur le même écran</a>
       <br />
-      Snaap 1.1 <span class="sep">·</span> Windows 11 <span class="sep">·</span> <span id="auth-version"></span>
+      Snaap 1.2 <span class="sep">·</span> Windows 11 <span class="sep">·</span> <span id="auth-version"></span>
     </p>
   </div>
 
@@ -228,17 +228,25 @@
             </div>
           </div>
 
-          <div class="camera-preview" id="camera-preview" hidden>
+          <div class="camera-preview is-live" id="camera-preview" hidden>
             <video id="camera-live" playsinline autoplay muted hidden></video>
+            <canvas id="camera-canvas" class="camera-canvas" width="720" height="960" aria-label="Aperçu de la caméra avec effet"></canvas>
             <img id="camera-photo" alt="Aperçu de ta photo" hidden />
             <div class="countdown" id="countdown" hidden>3</div>
+            <div class="cam-badge" id="cam-provider" hidden>Moteur AR local</div>
           </div>
 
           <div class="camera-toolbar" id="camera-toolbar" hidden>
             <button class="round-btn" id="btn-switch" title="Changer de caméra">
               <svg class="ico" width="20" height="20"><use href="#ico-flip"/></svg>
             </button>
+            <button class="round-btn" id="btn-effects" title="Filtres, 3D, réalité augmentée et IA">
+              <svg class="ico" width="20" height="20"><use href="#ico-stories"/></svg>
+            </button>
             <button class="shutter" id="btn-shutter" title="Prendre la photo" aria-label="Prendre la photo"></button>
+            <button class="round-btn" id="btn-cam-settings" title="Réglages de la caméra">
+              <svg class="ico" width="20" height="20"><use href="#ico-gear"/></svg>
+            </button>
             <label class="round-btn" title="Importer une image">
               <svg class="ico" width="20" height="20"><use href="#ico-folder"/></svg>
               <input type="file" id="file-input-2" accept="image/*" hidden />
@@ -249,7 +257,7 @@
               <svg class="ico" width="15" height="15"><use href="#ico-timer"/></svg>
               <span id="timer-label">Off</span>
             </button>
-            <button class="pill" id="btn-filter" title="Changer de filtre">
+            <button class="pill" id="btn-filter" title="Filtre suivant">
               <svg class="ico" width="15" height="15"><use href="#ico-palette"/></svg>
               <span id="filter-label">Aucun</span>
             </button>
@@ -257,6 +265,26 @@
               <svg class="ico" width="15" height="15"><use href="#ico-bolt"/></svg>
               <span>Flash</span>
             </button>
+            <button class="pill" id="btn-ar-toggle" title="Activer ou couper la réalité augmentée">
+              <span class="pill-dot"></span>
+              <span id="ar-label">AR active</span>
+            </button>
+          </div>
+
+          <!-- Carrousel d'effets -->
+          <div class="fx-panel" id="fx-panel" hidden>
+            <header class="fx-head">
+              <strong>Effets</strong>
+              <span class="fx-sub">Filtres • 3D • réalité augmentée • IA locale</span>
+              <button class="icon-btn light" id="fx-close" aria-label="Fermer les effets">
+                <svg class="ico" width="16" height="16"><use href="#ico-close"/></svg>
+              </button>
+            </header>
+            <div class="fx-list" id="fx-list"></div>
+            <footer class="fx-foot">
+              <span id="fx-status">Moteur AR maison — gratuit, 100 % hors ligne.</span>
+              <button class="btn btn-soft btn-sm" id="fx-advanced">IA avancée (visage précis)</button>
+            </footer>
           </div>
         </div>
 
@@ -490,6 +518,57 @@
       </footer>
     </div>
 
+    <!-- Réglages de la caméra -->
+    <div class="modal" id="modal-camera-settings" hidden role="dialog" aria-modal="true" aria-labelledby="cam-settings-title">
+      <header class="modal-head">
+        <button class="icon-btn" data-back aria-label="Retour">
+          <svg class="ico" width="18" height="18"><use href="#ico-left"/></svg>
+        </button>
+        <h3 id="cam-settings-title">Réglages caméra</h3>
+        <button class="icon-btn" data-close aria-label="Fermer">
+          <svg class="ico" width="18" height="18"><use href="#ico-close"/></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <label class="field">
+          <span>Caméra utilisée</span>
+          <select id="cam-device-select"></select>
+        </label>
+        <div class="cam-row">
+          <span>Miroir (mode selfie)</span>
+          <label class="switch"><input type="checkbox" id="cam-mirror" checked /><span></span></label>
+        </div>
+        <div class="cam-row">
+          <span>Suivi du visage</span>
+          <label class="switch"><input type="checkbox" id="cam-track" checked /><span></span></label>
+        </div>
+        <div class="cam-row">
+          <span>Réalité augmentée</span>
+          <label class="switch"><input type="checkbox" id="cam-ar" checked /><span></span></label>
+        </div>
+        <label class="field">
+          <span>Fluidité</span>
+          <select id="cam-quality">
+            <option value="1" selected>Élevée (PC puissant)</option>
+            <option value="0.5">Équilibrée</option>
+            <option value="0.25">Économique (PC ancien)</option>
+          </select>
+        </label>
+        <div class="cam-diag">
+          <div class="cam-diag-head">
+            <strong>Diagnostic</strong>
+            <button class="btn btn-soft btn-sm" id="btn-cam-diagnose">Tester la caméra</button>
+          </div>
+          <pre id="cam-diag-out" aria-live="polite">Clique sur « Tester la caméra » pour vérifier chaque étape.</pre>
+        </div>
+        <p class="form-feedback" id="cam-settings-feedback" aria-live="polite"></p>
+      </div>
+      <footer class="modal-foot">
+        <button class="btn btn-soft" id="btn-cam-retry">Réessayer</button>
+        <button class="btn btn-primary" data-close>Terminé</button>
+      </footer>
+    </div>
+
     <!-- Visionneuse des spectateurs -->
     <div class="modal small" id="modal-viewers" hidden role="dialog" aria-modal="true" aria-labelledby="viewers-title">
       <header class="modal-head">
@@ -545,6 +624,8 @@
 
   <script src="js/api.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/ar-engine.js"></script>
+  <script src="js/ai-engine.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/app.js"></script>
 </body>
