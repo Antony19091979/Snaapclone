@@ -16,6 +16,9 @@ jobs:
     name: Installateur Windows
     runs-on: windows-latest
     timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
@@ -33,9 +36,19 @@ jobs:
         run: npm test
 
       - name: Construire l'installateur et la version portable
-        run: npx electron-builder --win nsis portable --x64
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -o pipefail
+          npx electron-builder --win --x64 --publish never 2>&1 | tee build.log
+
+      - name: Signaler une erreur de build (annotation)
+        if: failure()
+        run: |
+          echo "::group::Extrait du journal de build"
+          tail -n 60 build.log || true
+          echo "::endgroup::"
+          grep -n -i -m 8 -E "error|failed|ERESOLVE|ENOENT|cannot|⨯" build.log | while IFS= read -r line; do
+            echo "::error::${line//$'\n'/ }"
+          done
 
       - name: Publier les fichiers téléchargeables
         uses: actions/upload-artifact@v4
@@ -44,7 +57,8 @@ jobs:
           path: |
             release/*.exe
             release/*.yml
-          if-no-files-found: error
+            build.log
+          if-no-files-found: warn
 
       - name: Créer une version GitHub (si étiquette v*)
         if: startsWith(github.ref, 'refs/tags/v')
