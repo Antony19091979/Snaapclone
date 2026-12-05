@@ -1,0 +1,52 @@
+SNAAP PORTABLE — comment obtenir le fichier Snaap-Portable-1.0.0.exe
+====================================================================
+
+Deux solutions. La première est immédiate, la seconde se fait sur ton PC.
+
+--------------------------------------------------------------------
+1) TÉLÉCHARGEMENT DIRECT (le plus simple)
+--------------------------------------------------------------------
+Le fichier est déjà construit et prêt :
+
+    https://github.com/Antony19091979/Snaapclone/releases/latest
+
+Clique sur « Snaap-Portable-1.0.0.exe » (environ 111 Mo).
+
+Windows 11 affichera peut-être « Windows a protégé votre ordinateur »
+car l'application n'est pas signée par un certificat commercial payant :
+
+    → clique sur « Informations complémentaires »
+    → puis sur « Exécuter quand même »
+
+Le fichier est vérifiable : son empreinte SHA-256 est
+   08ebccc83a6aa3fbb70faa09fa94c2d15016015f8ed986673ea668a6d997cb75
+Pour la contrôler sous Windows : clic droit sur le .exe → Propriétés,
+ou dans PowerShell :
+   Get-FileHash .\Snaap-Portable-1.0.0.exe -Algorithm SHA256
+
+--------------------------------------------------------------------
+2) FABRICATION SUR TON PC (un double-clic)
+--------------------------------------------------------------------
+Ouvre le dossier du projet Snaap puis double-clique sur :
+
+    portable\Fabriquer-Snaap-Portable.bat
+
+Le script :
+  - vérifie que Node.js est installé (sinon il t'ouvre la page de
+    téléchargement officielle : https://nodejs.org/fr) ;
+  - installe les composants nécessaires ;
+  - construit le fichier portable ;
+  - ouvre le dossier « release » à la fin (le fichier s'y trouve).
+
+Rien n'est envoyé sur Internet : la compilation se fait localement.
+
+--------------------------------------------------------------------
+CE QUE FAIT LE FICHIER PORTABLE
+--------------------------------------------------------------------
+- Aucune installation : un seul fichier .exe à double-cliquer.
+- Crée un compte, envoie des snaps et des stories, discute avec tes amis.
+- Les données restent sur ton ordinateur :
+      %APPDATA%\Snaap\donnees
+  (l'application le rappelle dans le menu « Fichier »).
+- Les snaps s'effacent après lecture, les stories et les messages
+  après 24 heures.

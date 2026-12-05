@@ -18,6 +18,13 @@ Choisis ensuite :
 
 > ⚠️ L'application n'est pas signée par un certificat commercial. Au premier lancement, Windows 11 affiche « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
+**Le fichier n'est pas téléchargeable depuis ton poste ?** Double-clique sur
+[`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
+il construit `Snaap-Portable-1.0.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
+
+Empreinte du fichier portable publié :
+`SHA-256 08ebccc83a6aa3fbb70faa09fa94c2d15016015f8ed986673ea668a6d997cb75` (110 776 858 octets).
+
 ## Fonctionnalités
 
 - 📸 **Snaps** — photo prise à la webcam (ou importée), légende, durée d'affichage de 3 à 10 s. Le snap s'efface pour toujours une fois ouvert.
