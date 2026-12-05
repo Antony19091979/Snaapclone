@@ -1,12 +1,13 @@
 name: Construire Snaap pour Windows 11
 
 on:
+  # Lancement manuel depuis l'onglet « Actions » de GitHub
+  workflow_dispatch:
+  # Publication automatique lors de la création d'une étiquette v…
   push:
-    branches: [main, arena/50e07197-snaapclone]
     tags: ['v*']
   pull_request:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: write

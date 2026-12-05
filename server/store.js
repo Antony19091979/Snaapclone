@@ -42,6 +42,9 @@ class Store {
   }
 
   persist(...names) {
+    // Le dossier peut avoir été supprimé pendant l'exécution : on le recrée.
+    fs.mkdirSync(this.dir, { recursive: true });
+    fs.mkdirSync(this.mediaDir, { recursive: true });
     const list = names.length ? names : COLLECTIONS;
     for (const name of list) {
       if (!COLLECTIONS.includes(name)) continue;
