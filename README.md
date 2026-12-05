@@ -22,9 +22,12 @@ Choisis ensuite :
 [`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
 il construit `Snaap-Portable-1.2.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
 
-Les empreintes **SHA-256** des fichiers sont affichées sur la
-[page de la version](../../releases/latest) — utilise-les pour vérifier ton
-téléchargement :
+**Version 1.2.0 — empreintes SHA-256** :
+
+| Fichier | Taille | SHA-256 |
+| --- | --- | --- |
+| `Snaap-Portable-1.2.0.exe` | 110 830 426 octets | `e5428206b9128287f669fff0fd083f781db1e37377770e91a75e938b5397890e` |
+| `Snaap-Setup-1.2.0.exe` | 121 778 273 octets | `ecda799be263d3570f4923f33864b908206649ecf3cdaa284dbef1d7acbe79e2` |
 
 ```powershell
 Get-FileHash .\Snaap-Portable-1.2.0.exe -Algorithm SHA256
