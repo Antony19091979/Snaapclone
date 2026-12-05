@@ -516,7 +516,7 @@
       const data = await API.get('/api/chats/' + friendId);
       state.chatMessages = data.messages;
       renderMessages();
-      await renderPendingSnaps(data.pendingSnaps);
+      await renderPendingSnaps(data.pendingSnaps, friend);
       await refreshFriends({ keepChat: true });
     } catch (error) {
       $('#chat-body').innerHTML = '';
@@ -544,8 +544,11 @@
     body.scrollTop = body.scrollHeight;
   }
 
-  async function renderPendingSnaps(snaps) {
+  async function renderPendingSnaps(snaps, sender) {
     if (!snaps || !snaps.length) return;
+    for (const snap of snaps) {
+      if (!snap.fromUser && sender) snap.fromUser = sender;
+    }
     const body = $('#chat-body');
     const header = document.createElement('div');
     header.className = 'msg system';
