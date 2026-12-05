@@ -2,8 +2,10 @@ name: Construire Snaap pour Windows 11
 
 on:
   push:
-    branches: [main]
+    branches: [main, arena/50e07197-snaapclone]
     tags: ['v*']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
