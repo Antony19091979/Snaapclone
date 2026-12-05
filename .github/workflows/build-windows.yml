@@ -61,20 +61,31 @@ jobs:
             build.log
           if-no-files-found: warn
 
+      - name: Déterminer la version
+        id: version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="v$(node -p "require('./package.json').version")"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
       - name: Publier une version téléchargeable
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: Snaap 1.1.0 — Windows 11
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Snaap ${{ steps.version.outputs.version }} — Windows 11
           body: |
             ## Snaap 1.1.0 — la messagerie éphémère, en français 🇫🇷
 
             ### Quelle version télécharger ?
             | Fichier | Pour qui ? |
             |---|---|
-            | **Snaap-Setup-1.1.0.exe** | Installation classique : raccourci sur le bureau et dans le menu Démarrer, désinstallation propre. |
-            | **Snaap-Portable-1.1.0.exe** | Aucune installation. Un seul fichier à lancer. |
+            | **Snaap-Setup-${{ steps.version.outputs.version }}.exe** | Installation classique : raccourci sur le bureau et dans le menu Démarrer, désinstallation propre. |
+            | **Snaap-Portable-${{ steps.version.outputs.version }}.exe** | Aucune installation. Un seul fichier à lancer. |
 
             ### Fonctionnalités
             - 📸 **Snaps** : photo, légende, durée d'affichage — ils s'effacent après lecture
