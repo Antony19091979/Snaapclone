@@ -1,0 +1,31 @@
+# Dépendances
+node_modules/
+
+# Constructions
+release/
+dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# Bibliothèques natives et ressources générées pour Android (téléchargées par la CI)
+android/app/libnode/
+android/app/src/main/nodejs-mobile/
+android/app/src/main/nodejs/server/
+android/app/src/main/nodejs/app/
+
+# Données locales de l'application (comptes, snaps, médias)
+data/
+*.log
+
+# Configuration du serveur de comptes : contient un jeton d'accès GitHub.
+# Elle vit sur l'appareil, jamais dans le dépôt.
+accounts-config.json
+
+
+# Système
+.DS_Store
+Thumbs.db

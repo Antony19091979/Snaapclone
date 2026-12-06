@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Petite icône de notification : un fantôme blanc, comme le logo Snaap. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2C7.3,2 4,5.5 4,10.2c0,4.9 3.2,8.5 8,8.5s8,-3.6 8,-8.5C20,5.5 16.7,2 12,2zM12,6c3.3,0 5.5,2.4 5.5,5.5S15.3,17 12,17s-5.5,-2.4 -5.5,-5.5S8.7,6 12,6zM7,19c0.5,-1.8 2,-2.5 5,-2.5s4.5,0.7 5,2.5c-1.1,0.8 -2.5,1.3 -5,1.3S8.1,19.8 7,19z" />
+</vector>

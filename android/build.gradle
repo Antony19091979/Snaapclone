@@ -1,0 +1,10 @@
+// Projet racine : aucun plugin ici, tout est déclaré par module.
+// On déclare le NDK explicitement : indispensable pour compiler la passerelle
+// JNI vers Node.js (la CI installe le NDK avant d'appeler Gradle).
+ext {
+    ndkVersion = System.getenv('SNAAP_NDK_VERSION') ?: null
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

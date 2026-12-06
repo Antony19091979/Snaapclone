@@ -1,0 +1,357 @@
+name: Construire Snaap pour Android
+
+# L'APK est construit par la CI (qui a le JDK, le SDK Android et le NDK) :
+# aucune dépendance à une machine locale, et surtout aucun binaire dans le dépôt.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: APK Android 15/16/17 (signé)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Vérifier le code (tests + syntaxe)
+        run: npm test
+
+      - name: Préparer les ressources (serveur + interface)
+        run: node scripts/prepare-android.mjs
+
+      - name: Installer le moteur Node embarqué (binaires + en-têtes)
+        id: njm
+        run: |
+          set -euo pipefail
+          ROOT="$GITHUB_WORKSPACE/android/app"
+          # Les binaires sont versionnés hors git (gitignore) : ils arrivent par
+          # le cache de cette étape, sinon par le paquet npm de référence.
+          mkdir -p "$ROOT/src/main/jniLibs" "$ROOT/src/main/nodejs-mobile/include"
+
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            if [ -f "$ROOT/libnode/bin/$abi/libnode.so.gz" ]; then
+              mkdir -p "$ROOT/src/main/jniLibs/$abi"
+              gunzip -c "$ROOT/libnode/bin/$abi/libnode.so.gz" > "$ROOT/src/main/jniLibs/$abi/libnode.so"
+              echo "OK $abi ← dépôt (libnode.so.gz)"
+            fi
+          done
+
+          # Repli : paquet npm officiel nodejs-mobile-cordova (mêmes binaires,
+          # Node 12.19.0) si un binaire manque.
+          missing=0
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            [ -f "$ROOT/src/main/jniLibs/$abi/libnode.so" ] || missing=1
+          done
+          if [ "$missing" -eq 1 ]; then
+            echo "Binaires incomplets : récupération depuis npm (nodejs-mobile-cordova)."
+            cd /tmp
+            npm pack nodejs-mobile-cordova@0.4.3 --silent > /tmp/pack.log 2>&1 || true
+            PKG=$(ls -t /tmp/nodejs-mobile-cordova-*.tgz 2>/dev/null | head -1 || true)
+            if [ -z "$PKG" ]; then
+              echo "::error::Impossible de récupérer nodejs-mobile-cordova (npm pack)."
+              exit 1
+            fi
+            rm -rf /tmp/njmc && mkdir -p /tmp/njmc
+            tar xzf "$PKG" -C /tmp/njmc
+            cd "$GITHUB_WORKSPACE"
+            for abi in arm64-v8a armeabi-v7a x86_64; do
+              src=$(find /tmp/njmc -name "libnode.so.gz" -path "*bin/${abi}*" | head -1)
+              if [ -z "$src" ]; then
+                src=$(find /tmp/njmc -name "libnode.so" -path "*${abi}*" | head -1)
+              fi
+              [ -n "$src" ] || { echo "ABSENT $abi"; continue; }
+              mkdir -p "$ROOT/src/main/jniLibs/$abi"
+              case "$src" in
+                *.gz) gunzip -c "$src" > "$ROOT/src/main/jniLibs/$abi/libnode.so" ;;
+                *) cp "$src" "$ROOT/src/main/jniLibs/$abi/libnode.so" ;;
+              esac
+              echo "OK $abi ← $src"
+            done
+          fi
+
+          # En-têtes Node (node.h, v8.h, uv.h…) pour la passerelle JNI.
+          INC=$(find /tmp/njmc "$ROOT/libnode" -type d -path "*include/node" -name node 2>/dev/null | head -1 || true)
+          if [ -n "$INC" ]; then
+            rm -rf "$ROOT/src/main/nodejs-mobile/include/node"
+            cp -r "$INC" "$ROOT/src/main/nodejs-mobile/include/node"
+            echo "En-têtes : $INC"
+          fi
+
+          echo "=== bibliothèques natives installées ==="
+          find "$ROOT/src/main/jniLibs" -name "libnode.so" -printf '%p  %s octets\n' | sort
+          ls "$ROOT/src/main/nodejs-mobile/include/node" 2>/dev/null | head -5
+
+          count=$(find "$ROOT/src/main/jniLibs" -name "libnode.so" | wc -l)
+          if [ "$count" -lt 3 ]; then
+            echo "::error::libnode.so manquant pour une architecture ($count/3)."
+            exit 1
+          fi
+          if [ ! -f "$ROOT/src/main/nodejs-mobile/include/node/node.h" ]; then
+            echo "::error::en-têtes Node absents : la passerelle JNI ne peut pas compiler."
+            exit 1
+          fi
+
+      - name: Installer le SDK/NDK Android (sans action tierce)
+        run: |
+          set -euo pipefail
+          # Le runner GitHub a déjà le SDK et le NDK dans /usr/local/lib/android/sdk.
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "SDK détecté : $SDK"
+          ls "$SDK" | head -20
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          # NDK : on prend le plus récent installé, sinon on en installe un.
+          NDK_DIR=$(ls -d "$SDK/ndk"/* 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$NDK_DIR" ]; then
+            echo "Installation du NDK 27.0.12077973…"
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "platforms;android-35" "build-tools;35.0.0"
+            NDK_DIR="$SDK/ndk/27.0.12077973"
+          fi
+          echo "NDK : $NDK_DIR"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "SNAAP_NDK_VERSION=$(basename "$NDK_DIR")" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK" > android/local.properties
+          echo "ndk.dir=$NDK_DIR" >> android/local.properties
+          cat android/local.properties
+
+      - name: Créer la clé de signature (ou restaurer celle du dépôt de secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SNAAP_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SNAAP_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "Utilisation de la clé de signature fournie."
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/snaap-release.jks"
+          else
+            echo "Aucune clé fournie : génération d'une clé de release dédiée."
+            keytool -genkeypair -v \
+              -keystore "$RUNNER_TEMP/snaap-release.jks" \
+              -alias snaap -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass snaap-release-2026 -keypass snaap-release-2026 \
+              -dname "CN=Snaap, OU=Mobile, O=Snaap, L=Carvin, ST=Hauts-de-France, C=FR"
+          fi
+
+      - name: Construire l'APK signé
+        id: build
+        continue-on-error: true
+        env:
+          SNAAP_KEYSTORE_PATH: ${{ runner.temp }}/snaap-release.jks
+          SNAAP_KEYSTORE_PASSWORD: ${{ secrets.SNAAP_KEYSTORE_PASSWORD || 'snaap-release-2026' }}
+          SNAAP_KEY_ALIAS: ${{ secrets.SNAAP_KEY_ALIAS || 'snaap' }}
+          SNAAP_KEY_PASSWORD: ${{ secrets.SNAAP_KEY_PASSWORD || 'snaap-release-2026' }}
+        working-directory: android
+        run: |
+          set -uo pipefail
+          chmod +x gradlew
+          code=1
+          for attempt in 1 2 3; do
+            echo "=== Tentative $attempt ==="
+            ./gradlew --no-daemon --stacktrace assembleRelease > /tmp/gradle.log 2>&1
+            code=$?
+            if [ "$code" -eq 0 ]; then break; fi
+            # 429 = limite de débit Maven : on attend avant de réessayer.
+            if grep -qE "status code 429|Too Many Requests|Could not GET|Connection reset|Read timed out" /tmp/gradle.log; then
+              echo "Réseau Maven saturé : nouvelle tentative dans $((attempt * 20)) s…"
+              sleep $((attempt * 20))
+              continue
+            fi
+            break
+          done
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          tail -n 120 /tmp/gradle.log
+
+      - name: Publier le diagnostic du build (annotations)
+        if: always()
+        run: |
+          # Cette étape ne doit JAMAIS faire échouer le build : elle informe.
+          set +e
+          if [ -f /tmp/gradle.log ]; then
+            errors=$(grep -E "^e: |error:|FAILURE:|Caused by:|What went wrong|Execution failed|> Task .* FAILED" /tmp/gradle.log | head -10)
+            if [ -n "$errors" ]; then
+              printf '%s\n' "$errors" | while IFS= read -r line; do
+                echo "::error::${line}"
+              done
+              echo "----- 40 dernières lignes -----"
+              tail -n 40 /tmp/gradle.log
+            else
+              echo "Gradle : aucune erreur dans le journal."
+              tail -n 15 /tmp/gradle.log
+            fi
+          else
+            echo "Aucun journal Gradle produit."
+          fi
+          exit 0
+
+      - name: Marquer l'échec si le build a échoué
+        if: steps.build.outputs.code != '0'
+        run: |
+          echo "::error::Gradle a échoué (code ${{ steps.build.outputs.code }}). Voir le diagnostic ci-dessus."
+          exit 1
+
+      - name: Vérifier la signature et la compatibilité des versions
+        run: |
+          set -euo pipefail
+          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
+          echo "APK : $APK"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$APK" \
+            | grep -E "minSdkVersion|targetSdkVersion|versionName" || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" apk summary "$APK" || true
+          SIZE=$(du -h "$APK" | cut -f1)
+          echo "Taille : $SIZE"
+          # Aucun chemin de la machine de build dans les bibliothèques : un
+          # DT_NEEDED absolu ferait planter l'app au chargement (fermeture
+          # immédiate au démarrage).
+          LIB=$(find android/app/build -name "libsnaap_node.so" -path "*arm64*" | head -1)
+          if [ -n "$LIB" ]; then
+            echo "=== DT_NEEDED de $LIB ==="
+            "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$LIB" | grep -E "NEEDED|SONAME"
+            if "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$LIB" | grep -q "/home/"; then
+              echo "::error::Chemin absolu inscrit dans libsnaap_node.so"
+              exit 1
+            fi
+          else
+            echo "::warning::libsnaap_node.so introuvable dans les sorties de build."
+          fi
+
+          # Vérifie les bibliothèques natives ET les ressources embarquées :
+          # un APK sans server-mobile.js ou sans ws démarre puis ne sert rien.
+          unzip -l "$APK" | grep -E "lib/.*/(libnode|libsnaap_node|libc\+\+_shared)\.so" | sort
+          unzip -l "$APK" | grep -q "lib/.*/libsnaap_node.so" || (echo "::error::libsnaap_node.so manquant (passerelle JNI)" && exit 1)
+          unzip -l "$APK" | grep -qE "assets(/nodejs)?/server-mobile\.js" || (echo "::error::assets/server-mobile.js manquant" && exit 1)
+          unzip -l "$APK" | grep -qE "assets(/nodejs)?/node_modules/ws" || (echo "::error::module ws absent de l'APK" && exit 1)
+          # Chaque module requis par server/app.js doit voyager dans l'APK :
+          # en oublier un donne une application qui démarre puis échoue à la
+          # première requête (cas du serveur de comptes en 1.5.5).
+          for module in app store realtime accounts account-crypto sync; do
+            unzip -l "$APK" | grep -qE "assets(/nodejs)?/server/$module\.js" \
+              || (echo "::error::module serveur $module.js manquant dans l'APK" && exit 1)
+          done
+          unzip -l "$APK" | grep -qE "assets(/nodejs)?/app/js/account-client\.js" \
+            || (echo "::error::interface de synchronisation absente de l'APK" && exit 1)
+          unzip -l "$APK" | grep -c "lib/arm64-v8a/libnode.so" || true
+
+      - name: Renommer l'APK
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
+          cp "$APK" "Snaap-$VERSION-android.apk"
+          sha256sum "Snaap-$VERSION-android.apk"
+          echo "APK_NAME=Snaap-$VERSION-android.apk" >> "$GITHUB_ENV"
+
+      - name: Empreinte SHA-256 de l'APK
+        id: sha
+        run: |
+          set -euo pipefail
+          SHA=$(sha256sum Snaap-*-android.apk | cut -d' ' -f1)
+          SIZE=$(stat -c%s Snaap-*-android.apk)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "APK SHA-256 : $SHA ($SIZE octets)"
+          # Annotation lisible par API (les journaux et résumés ne le sont pas).
+          echo "::notice title=APK SHA-256::$SHA ($SIZE octets)"
+          {
+            echo "## APK Android"
+            echo ""
+            echo "| Fichier | Taille | SHA-256 |"
+            echo "| --- | --- | --- |"
+            echo "| $(basename Snaap-*-android.apk) | $SIZE o | \`$SHA\` |"
+            echo ""
+            echo "Android 15 (API 35) visé, Android 16/17 par compatibilité ascendante."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Corps ajouté à la release : fichier généré (le YAML ne peut pas
+          # exécuter de commande, et le nom doit contenir la vraie version).
+          NAME=$(basename Snaap-*-android.apk)
+          {
+            echo "### 📱 Version Android — APK autonome"
+            echo ""
+            echo "| Fichier | Taille | SHA-256 |"
+            echo "| --- | --- | --- |"
+            echo "| \`$NAME\` | $SIZE o | \`$SHA\` |"
+            echo ""
+            echo "Pour **Android 15, 16 et 17** (installable dès Android 8). Le serveur Snaap"
+            echo "tourne **dans le téléphone** : aucun PC n'est nécessaire."
+            echo ""
+            echo "**Installation :** ouvre l'APK, autorise « Installer des applications"
+            echo "inconnues », puis accepte la caméra et la localisation."
+            echo ""
+            echo "**Nouveau en 1.5.6 — compte partagé : erreurs enfin lisibles.**"
+            echo ""
+            echo "* Une coupure réseau ou un jeton GitHub expiré affichait"
+            echo "  « Erreur interne du serveur » : le message dit maintenant quoi"
+            echo "  faire (connexion Internet, jeton, forme du dépôt)."
+            echo "* Un **bandeau persistant** prévient quand le compte partagé n'a pas"
+            echo "  pu être créé, avec un bouton vers les Réglages. Avant, le message"
+            echo "  d'échec était remplacé par le toast de bienvenue : on croyait"
+            echo "  avoir réussi."
+            echo ""
+            echo "**1.5.5 — inscription et comptes multi-appareils.**"
+            echo ""
+            echo "* **Inscription réparée** : la zone de connexion n'était pas fermée"
+            echo "  correctement, tout le reste de la page était invisible après"
+            echo "  connexion. Corrigé, inscription et connexion vérifiées."
+            echo "* **Le même compte sur plusieurs appareils** : un dépôt GitHub privé"
+            echo "  (gratuit) sert de serveur de comptes. Ton mot de passe ne quitte"
+            echo "  jamais le téléphone ; les données sont chiffrées (AES-256-GCM)."
+            echo "  Guide : GUIDE-COMPTES.md dans le dépôt."
+            echo "* **Réglages accessibles sur téléphone** : leur onglet manquait dans la"
+            echo "  barre du bas, la rendant impossible à ouvrir sur mobile."
+            echo ""
+            echo "Si un problème survenait encore, un **écran de diagnostic** s'affiche"
+            echo "avec un bouton « Copier le rapport » — plus jamais de fermeture"
+            echo "silencieuse. Toucher la notification « Snaap est actif » le rouvre."
+            echo ""
+          } > android-release-body.md
+          echo "--- corps de release ---"
+          cat android-release-body.md
+
+      - name: Publier l'APK (artefact de build)
+        uses: actions/upload-artifact@v4
+        with:
+          name: snaap-android-apk
+          path: Snaap-*-android.apk
+          if-no-files-found: error
+
+      - name: Joindre l'APK à la release GitHub
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Snaap-*-android.apk
+          overwrite_files: true
+          # Le corps est géré juste après, par sections : ici aucune écriture.
+          body: ''
+
+      - name: Ajouter la section Android au corps de la release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node scripts/release-section.mjs "${GITHUB_REF_NAME}" android android-release-body.md
