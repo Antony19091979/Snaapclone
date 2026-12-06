@@ -56,19 +56,46 @@ function gh(args, input) {
   }
 }
 
-// 1. Corps actuel de la release (vide si la release n'existe pas encore).
+// 1. Corps actuel de la release (vide si elle n'existe pas encore).
+//    On interroge par tag PUIS on retente par identifiant : selon le contexte,
+//    gh peut ne pas résoudre un tag qui ne pointe pas sur la branche courante.
 let body = '';
-let exists = true;
-try {
-  body = gh(['api', `repos/${repo}/releases/tags/${tag}`, '--jq', '.body']).trim();
-} catch {
-  exists = false;
+function findRelease() {
+  const queries = [
+    `repos/${repo}/releases/tags/${tag}`,
+    `repos/${repo}/releases?per_page=30`,
+  ];
+  for (const query of queries) {
+    try {
+      if (query.endsWith('per_page=30')) {
+        const list = JSON.parse(gh(['api', query]));
+        const found = list.find((item) => item.tag_name === tag);
+        if (found) return found;
+      } else {
+        return JSON.parse(gh(['api', query]));
+      }
+    } catch {
+      // On essaie la requête suivante.
+    }
+  }
+  return null;
 }
+
+const release = findRelease();
+let releaseId = release ? release.id : null;
+body = release && release.body ? release.body.trim() : '';
+let exists = Boolean(release);
 if (!exists) {
   // On crée la release sans texte : l'autre workflow (ou cette section)
   // remplira le corps. Les fichiers sont joints par leurs workflows.
   gh(['release', 'create', tag, '--title', `Snaap ${tag.replace(/^v/, '')}`, '--notes', '']);
+  const created = findRelease();
+  if (created) releaseId = created.id;
   body = '';
+}
+if (!releaseId) {
+  console.error(`Release ${tag} introuvable ou non créée.`);
+  process.exit(1);
 }
 
 // 2. Retirer l'ancienne version de CETTE section (les autres restent).
@@ -85,7 +112,8 @@ const merged = `${body}\n\n${open}\n${content}\n${close}\n`.replace(/^\n+/, '');
 // 4. Écrire le corps (fichier temporaire : évite tout problème de quoting).
 const tmp = 'release-body.tmp.md';
 fs.writeFileSync(tmp, merged, 'utf8');
-gh(['api', '-X', 'PATCH', `repos/${repo}/releases/tags/${tag}`, '-F', `body=@${tmp}`]);
+// On écrit par identifiant : indépendant de la branche courante.
+gh(['api', '-X', 'PATCH', `repos/${repo}/releases/${releaseId}`, '-F', `body=@${tmp}`]);
 fs.rmSync(tmp, { force: true });
 
 console.log(`Section « ${section} » publiée dans la release ${tag} (${content.length} caractères).`);

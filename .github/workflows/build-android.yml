@@ -315,13 +315,17 @@ jobs:
 
       - name: Joindre l'APK à la release GitHub
         if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Snaap-*-android.apk
+          overwrite_files: true
+          # Le corps est géré juste après, par sections : ici aucune écriture.
+          body: ''
+
+      - name: Ajouter la section Android au corps de la release
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          # 1) Le fichier binaire (idempotent).
-          gh release upload "$TAG" Snaap-*-android.apk --clobber
-          # 2) La section Android du corps, sans toucher à la section Windows.
-          #    (Un « body » global écrasait le texte de l'autre workflow.)
-          node scripts/release-section.mjs "$TAG" android android-release-body.md
+          node scripts/release-section.mjs "${GITHUB_REF_NAME}" android android-release-body.md
