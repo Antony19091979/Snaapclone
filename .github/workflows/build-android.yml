@@ -97,6 +97,11 @@ jobs:
             echo "::error::Aucune bibliothèque native trouvée (voir la structure ci-dessus)."
             exit 1
           fi
+          echo "=== NOMS EXACTS DES BIBLIOTHÈQUES ==="
+          find /tmp/njm -name "*.so" | sed 's|.*/||' | sort -u | while IFS= read -r n; do
+            echo "::notice::bibliothèque trouvée : $n"
+          done
+          find /tmp/njm -name "*.so" -printf '%p  %s octets\n' | head -20
           # En-têtes node.h : leur dossier parent est le dossier « node ».
           inc=$(find /tmp/njm -name "node.h" | head -1)
           if [ -n "$inc" ]; then
