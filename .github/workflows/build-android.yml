@@ -150,6 +150,8 @@ jobs:
           fi
 
       - name: Construire l'APK signé
+        id: build
+        continue-on-error: true
         env:
           SNAAP_KEYSTORE_PATH: ${{ runner.temp }}/snaap-release.jks
           SNAAP_KEYSTORE_PASSWORD: ${{ secrets.SNAAP_KEYSTORE_PASSWORD || 'snaap-release-2026' }}
@@ -157,9 +159,51 @@ jobs:
           SNAAP_KEY_PASSWORD: ${{ secrets.SNAAP_KEY_PASSWORD || 'snaap-release-2026' }}
         working-directory: android
         run: |
-          set -euo pipefail
+          set -uo pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace assembleRelease
+          ./gradlew --no-daemon --stacktrace assembleRelease > /tmp/gradle.log 2>&1
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          tail -n 120 /tmp/gradle.log
+
+      - name: Publier le diagnostic du build (lisible dans un rapport)
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 - <<'PYEOF'
+import json, os, re
+log_path = '/tmp/gradle.log'
+text = ''
+if os.path.exists(log_path):
+    text = open(log_path, encoding='utf-8', errors='replace').read()
+# On isole les erreurs utiles : lignes « e: », « error: », « FAILURE », « Caused by ».
+lines = text.splitlines()
+keep = []
+for i, line in enumerate(lines):
+    if re.search(r'(FAILURE:|^e: |error:|Caused by:|What went wrong|> Task .* FAILED|Execution failed|\* Try:)', line):
+        keep.append(line.strip())
+if not keep:
+    keep = [l.strip() for l in lines[-25:]]
+summary = '\n'.join(keep[:60])[:6000]
+out = os.environ.get('GITHUB_STEP_SUMMARY')
+if out:
+    with open(out, 'a', encoding='utf-8') as f:
+        f.write('## Diagnostic Gradle\n\n```\n' + summary + '\n```\n')
+# Aussi en sortie de job : visible dans l'onglet résumé de l'exécution.
+print(summary)
+PYEOF
+          # Et en annotation : la ligne d'erreur apparaît directement sur le résumé.
+          if grep -qE "^e: |error:|FAILURE:" /tmp/gradle.log; then
+            grep -E "^e: |error:|FAILURE:" /tmp/gradle.log | head -8 | while IFS= read -r line; do
+              echo "::error::${line//$'\n'/ }"
+            done
+          fi
+
+      - name: Marquer l'échec si le build a échoué
+        if: steps.build.outputs.code != '0'
+        run: |
+          echo "::error::Gradle a échoué (code ${{ steps.build.outputs.code }}). Voir le diagnostic ci-dessus."
+          exit 1
 
       - name: Vérifier la signature et la compatibilité des versions
         run: |
