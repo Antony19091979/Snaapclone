@@ -245,6 +245,15 @@ jobs:
           unzip -l "$APK" | grep -q "lib/.*/libsnaap_node.so" || (echo "::error::libsnaap_node.so manquant (passerelle JNI)" && exit 1)
           unzip -l "$APK" | grep -qE "assets(/nodejs)?/server-mobile\.js" || (echo "::error::assets/server-mobile.js manquant" && exit 1)
           unzip -l "$APK" | grep -qE "assets(/nodejs)?/node_modules/ws" || (echo "::error::module ws absent de l'APK" && exit 1)
+          # Chaque module requis par server/app.js doit voyager dans l'APK :
+          # en oublier un donne une application qui démarre puis échoue à la
+          # première requête (cas du serveur de comptes en 1.5.5).
+          for module in app store realtime accounts account-crypto sync; do
+            unzip -l "$APK" | grep -qE "assets(/nodejs)?/server/$module\.js" \
+              || (echo "::error::module serveur $module.js manquant dans l'APK" && exit 1)
+          done
+          unzip -l "$APK" | grep -qE "assets(/nodejs)?/app/js/account-client\.js" \
+            || (echo "::error::interface de synchronisation absente de l'APK" && exit 1)
           unzip -l "$APK" | grep -c "lib/arm64-v8a/libnode.so" || true
 
       - name: Renommer l'APK
