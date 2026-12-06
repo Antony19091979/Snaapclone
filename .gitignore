@@ -21,6 +21,11 @@ android/app/src/main/nodejs/app/
 data/
 *.log
 
+# Configuration du serveur de comptes : contient un jeton d'accès GitHub.
+# Elle vit sur l'appareil, jamais dans le dépôt.
+accounts-config.json
+
+
 # Système
 .DS_Store
 Thumbs.db
