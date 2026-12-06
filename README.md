@@ -7,35 +7,35 @@ Prends un snap, publie une story, discute — et tout disparaît, comme il se do
 
 ## Télécharger
 
-**[⬇️ Télécharger Snaap 1.5.2 pour Windows 11](../../releases/latest)**
+**[⬇️ Télécharger Snaap 1.5.4 (Windows 11 + Android)](../../releases/latest)**
 
 Choisis ensuite :
 
 | Fichier | Pour qui ? |
 | --- | --- |
-| `Snaap-Setup-1.5.2.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
-| `Snaap-Portable-1.5.2.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
-| `Snaap-1.5.2-android.apk` | **Téléphone ou tablette Android 15, 16 ou 17** — l'application complète, serveur inclus. |
+| `Snaap-Setup-1.5.4.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
+| `Snaap-Portable-1.5.4.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
+| `Snaap-1.5.4-android.apk` | **Téléphone ou tablette Android 15, 16 ou 17** — l'application complète, serveur inclus. |
 
 > ⚠️ L'application n'est pas signée par un certificat commercial. Au premier lancement, Windows 11 affiche « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 **Le fichier n'est pas téléchargeable depuis ton poste ?** Double-clique sur
 [`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
-il construit `Snaap-Portable-1.5.2.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
+il construit `Snaap-Portable-1.5.4.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
 
-**Version 1.5.2 — empreintes SHA-256** :
+**Version 1.5.4 — empreintes SHA-256** :
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.5.2.exe` | 110 868 412 o | `fb10fbcf…5e3cdd` |
-| `Snaap-Setup-1.5.2.exe` | 121 839 339 o | `7e89d37d…105b96` |
-| `Snaap-1.5.2-android.apk` | 41 398 153 o | *voir la release (calculée par la CI)* |
+| `Snaap-Portable-1.5.4.exe` | 110 856 873 o | `990317f5…c25a17` |
+| `Snaap-Setup-1.5.4.exe` | 121 839 376 o | `838039bf…293faa` |
+| `Snaap-1.5.4-android.apk` | 41 450 396 o | `f3c4ae79…280d3a` |
 
 ```powershell
-Get-FileHash .\Snaap-Portable-1.5.2.exe -Algorithm SHA256
+Get-FileHash .\Snaap-Portable-1.5.4.exe -Algorithm SHA256
 ```
 
-> Empreintes complètes dans les [notes de la release v1.5.2](../../releases/tag/v1.5.2).
+> Empreintes complètes dans les [notes de la release v1.5.4](../../releases/tag/v1.5.4).
 > La CI les recalcule à chaque tag : aucun binaire n'est publié sans son empreinte.
 
 ## 📱 Snaap sur Android (APK autonome)
@@ -60,7 +60,7 @@ en ligne.
 | ✨ **Stories, amis, discussions** | tout, avec les mêmes données locales |
 
 ### Installation (2 minutes)
-1. Télécharge **`Snaap-1.5.2-android.apk`** sur la page [Releases](../../releases/latest).
+1. Télécharge **`Snaap-1.5.4-android.apk`** sur la page [Releases](../../releases/latest).
 2. Ouvre le fichier. Android affiche « Pour ta sécurité, ton téléphone n'est pas
    autorisé à installer des applications inconnues » : touche **Paramètres**, puis
    autorise l'application (Gmail, Chrome, Fichiers…) à installer.
@@ -71,6 +71,11 @@ en ligne.
 5. Une notification discrète « Snaap est actif » reste affichée : c'est le
    serveur qui tourne pour que les snaps s'effacent à l'heure, **même si tu
    quittes l'application**.
+
+Si l'application ne s'ouvrait pas, un **écran de diagnostic** s'affiche
+maintenant avec la cause exacte et un bouton **« Copier le rapport »** : il n'y
+a plus de fermeture silencieuse. Toucher la notification « Snaap est actif »
+rouvre ce rapport à tout moment.
 
 > L'APK n'est pas signé par un certificat commercial : Android peut afficher un
 > avertissement lors de l'installation, comme pour tout logiciel hors Play Store.
@@ -89,6 +94,23 @@ en ligne.
 - `node_runner.cpp` : passerelle JNI de 40 lignes qui lance Node.
 - `.github/workflows/build-android.yml` : construit, signe et vérifie l'APK à
   chaque tag, puis le joint à la release.
+- `android/app/libnode/` : moteur Node 12.19 (`libnode.so` par architecture,
+  compressé) livré **hors git** ; la CI le décompresse, ou le récupère depuis
+  le paquet npm officiel `nodejs-mobile-cordova` s'il manque.
+- `scripts/release-section.mjs` : les workflows Android et Windows publient
+  **chacun leur section** du texte de release, sans s'effacer mutuellement.
+
+### Réparé en 1.5.4 : le démarrage
+Cinq défauts cumulés faisaient se fermer l'application aussitôt ouverte. Ils sont
+tous corrigés et désormais couverts par des contrôles automatiques en CI :
+
+| Défaut | Correction |
+| --- | --- |
+| `System.loadLibrary("node")` alors que les fonctions natives sont dans `libsnaap_node.so` | on charge `libnode.so` puis `libsnaap_node.so`, erreurs capturées |
+| arguments du moteur Node non contigus, `NODE_PATH` absent | passerelle JNI réécrite selon la référence nodejs-mobile |
+| `require('node:fs')` → absent du Node 12 embarqué | `require('fs')` partout, vérifié par `prepare-android.mjs` |
+| module `ws` (temps réel) jamais inclus dans l'APK | `ws` 7.5.10 embarqué, présence vérifiée dans l'APK |
+| service d'arrière-plan relançant Node une 2ᵉ fois | le service ne démarre plus Node ; l'application fonctionne même s'il est refusé |
 
 ### Interface téléphone
 La même interface que sur ordinateur, mais adaptée : barre d'onglets en bas
