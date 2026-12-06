@@ -72,6 +72,21 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
+      - name: Calculer les empreintes SHA-256 des binaires
+        id: hashes
+        shell: pwsh
+        run: |
+          $lines = @()
+          Get-ChildItem release/*.exe | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            $size = $_.Length
+            $lines += "| ``$($_.Name)`` | $size o | ``$($h.Substring(0,8))…$($h.Substring($h.Length-6))`` |"
+            Write-Host "$($_.Name)  $size  $h"
+          }
+          $table = ($lines -join "`n")
+          # GITHUB_OUTPUT multiligne
+          "table<<EOF`n$table`nEOF" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
       - name: Publier une version téléchargeable
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
@@ -86,6 +101,16 @@ jobs:
             |---|---|
             | **Snaap-Setup-${{ steps.version.outputs.version }}.exe** | Installation classique : raccourci sur le bureau et dans le menu Démarrer, désinstallation propre. |
             | **Snaap-Portable-${{ steps.version.outputs.version }}.exe** | Aucune installation. Un seul fichier à lancer. |
+
+            ### Empreintes SHA-256 (vérifie ton téléchargement)
+
+            | Fichier | Taille | SHA-256 |
+            | --- | --- | --- |
+            ${{ steps.hashes.outputs.table }}
+
+            ```powershell
+            Get-FileHash .\Snaap-Portable-${{ steps.version.outputs.version }}.exe -Algorithm SHA256
+            ```
 
             ### Fonctionnalités
             - 📸 **Snaps** : photo, légende, durée d'affichage — ils s'effacent après lecture
