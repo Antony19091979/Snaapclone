@@ -47,6 +47,9 @@
   function prepareSidebar() {
     const nav = document.querySelector('.sidebar-nav');
     if (!nav) return;
+    // Sur ordinateur, les libellés complets restent intacts : on ne touche
+    // qu'aux petits écrans (barre d'onglets).
+    if (!isMobile()) return;
     const items = [...nav.querySelectorAll('.nav-item')];
     items.forEach((item, index) => {
       item.style.setProperty('--tab-order', String(index));
@@ -153,6 +156,13 @@
     }
   }
 
+  function relabelIfNeeded() {
+    if (!isMobile()) return;
+    prepareSidebar();
+    relabelForPhone();
+    adaptCameraSettings();
+  }
+
   function init() {
     syncViewport();
     prepareSidebar();
@@ -160,7 +170,10 @@
     watchKeyboard();
     hookBackButton();
     adaptCameraSettings();
-    window.addEventListener('resize', syncViewport);
+    window.addEventListener('resize', () => {
+      syncViewport();
+      relabelIfNeeded();
+    });
     window.addEventListener('orientationchange', () => setTimeout(syncViewport, 120));
   }
 
