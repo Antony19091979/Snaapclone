@@ -265,6 +265,8 @@ jobs:
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"
           echo "APK SHA-256 : $SHA ($SIZE octets)"
+          # Annotation lisible par API (les journaux et résumés ne le sont pas).
+          echo "::notice title=APK SHA-256::$SHA ($SIZE octets)"
           {
             echo "## APK Android"
             echo ""
