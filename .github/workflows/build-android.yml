@@ -61,29 +61,14 @@ jobs:
           find /tmp/njm -maxdepth 5 | sort | head -60
 
       - name: Localiser libnode.so et les en-têtes
-        id: locate
         run: |
           set -euo pipefail
-          python3 - <<'PYEOF' > /tmp/locate.txt
-import os, sys
-root = '/tmp/njm'
-sos, heads, allfiles = [], [], []
-for base, dirs, files in os.walk(root):
-    for f in files:
-        p = os.path.join(base, f)
-        allfiles.append(p)
-        if f.endswith('.so') or f.endswith('.a'):
-            sos.append(p)
-        if f == 'node.h':
-            heads.append(p)
-print('FICHIERS=' + str(len(allfiles)))
-for p in sos: print('SO=' + p)
-for p in heads: print('HEAD=' + p)
-for p in allfiles[:60]: print('F=' + p)
-PYEOF
-          cat /tmp/locate.txt | head -80
-          echo "SO_COUNT=$(grep -c '^SO=' /tmp/locate.txt || true)" >> "$GITHUB_OUTPUT"
-          echo "HEAD_COUNT=$(grep -c '^HEAD=' /tmp/locate.txt || true)" >> "$GITHUB_OUTPUT"
+          echo "=== bibliothèques natives ==="
+          find /tmp/njm -name "*.so" -o -name "*.a" | sort | head -40
+          echo "=== en-têtes node ==="
+          find /tmp/njm -name "node.h" | sort | head -5
+          echo "=== dossiers ==="
+          find /tmp/njm -maxdepth 3 -type d | sort | head -30
 
       - name: Installer les bibliothèques natives (4 architectures)
         run: |
