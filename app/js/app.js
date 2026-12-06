@@ -62,7 +62,7 @@
   }
 
   async function init() {
-    $('#auth-version').textContent = 'v1.5.5';
+    $('#auth-version').textContent = 'v1.5.6';
     bindAuth();
     bindFrameGuard();
     bindNavigation();
@@ -219,6 +219,41 @@
     $('#auth-error').textContent = '';
   }
 
+  // ====================================================================
+  // Problème de synchronisation : un encart PERSISTANT, pas un toast.
+  // Un toast de bienvenue remplaçait aussitôt le message d'échec : on croyait
+  // le compte en ligne créé alors qu'il ne l'était pas.
+  // ====================================================================
+  function showSyncAlert(message) {
+    const alert = $('#sync-alert');
+    if (!alert) {
+      UI.toast(message, 'err');
+      return;
+    }
+    $('#sync-alert-text').textContent = message;
+    alert.hidden = false;
+  }
+
+  function hideSyncAlert() {
+    const alert = $('#sync-alert');
+    if (alert) alert.hidden = true;
+  }
+
+  function bindSyncAlert() {
+    const alert = $('#sync-alert');
+    if (!alert) return;
+    $('#sync-alert-close').addEventListener('click', hideSyncAlert);
+    $('#sync-alert-open').addEventListener('click', () => {
+      hideSyncAlert();
+      openSettings();
+      const box = $('#sync-box');
+      if (box) {
+        box.open = true;
+        box.scrollIntoView({ block: 'center' });
+      }
+    });
+  }
+
   // Crée le compte en ligne (même nom, même mot de passe). Ne bloque jamais
   // l'inscription locale : en cas d'échec, on prévient sans interrompre.
   async function registerOnlineIfPossible(user, password) {
@@ -231,9 +266,15 @@
         displayName: user.displayName,
         localUser: { id: user.id, username: user.username },
       });
+      hideSyncAlert();
       UI.toast('Compte enregistré : connecte-toi partout avec @' + user.username, 'ok');
     } catch (error) {
-      UI.toast("Compte local créé, mais le compte en ligne n'a pas pu être créé : " + error.message, 'err');
+      // Message court : le détail est dans Réglages → Synchronisation.
+      let cause = String(error.message || '');
+      if (/connexion à github impossible/i.test(cause)) cause = 'pas de connexion Internet';
+      else if (/refuse l'accès|jeton/i.test(cause)) cause = 'jeton GitHub refusé';
+      else if (/mal configuré|forme/i.test(cause)) cause = 'dépôt mal configuré';
+      showSyncAlert('Compte partagé non créé (' + cause + ').');
     }
   }
 
@@ -368,6 +409,7 @@
     observeCameraStage();
     $('#btn-settings').addEventListener('click', openSettings);
     $('#me-avatar').addEventListener('click', openSettings);
+    bindSyncAlert();
   }
 
   async function switchView(view) {

@@ -404,6 +404,53 @@ test('synchronisation : mot de passe en ligne incorrect → 401 explicite', asyn
   }
 });
 
+test('coupure réseau : message explicite, jamais « Erreur interne »', async () => {
+  // Panne de transport : c'était un 500 générique, incompréhensible pour
+  // l'utilisateur (cause réelle du signalement « erreur interne »).
+  const dir = freshDir('reseau');
+  const app = createApp({
+    dataDir: path.join(dir, 'data'),
+    appDir: path.join(__dirname, '..', 'app'),
+    accountsConfig: () => ({ repo: 'moi/snaap-accounts', token: 'faux', fetchImpl: () => Promise.reject(new TypeError('Failed to fetch')) }),
+  });
+  const address = await app.listen(0, '127.0.0.1');
+  const base = 'http://127.0.0.1:' + address.port;
+  try {
+    const response = await fetch(base + '/api/account/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'camille', salt: 'aa', verifier: 'b'.repeat(64) }),
+    });
+    assert.equal(response.status, 502, 'une panne réseau doit être un 502, pas un 500');
+    const data = await response.json();
+    assert.match(data.error, /Connexion à GitHub impossible/);
+    assert.match(data.error, /connexion Internet/i);
+    assert.doesNotMatch(data.error, /Erreur interne/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('dépôt mal configuré : message explicite (400)', async () => {
+  const dir = freshDir('depot-invalide');
+  const app = createApp({
+    dataDir: path.join(dir, 'data'),
+    appDir: path.join(__dirname, '..', 'app'),
+    accountsConfig: () => ({ repo: 'mon dépôt sans slash', token: 'x' }),
+  });
+  const address = await app.listen(0, '127.0.0.1');
+  const base = 'http://127.0.0.1:' + address.port;
+  try {
+    const response = await fetch(base + '/api/account/status');
+    assert.equal(response.status, 400);
+    const data = await response.json();
+    assert.match(data.error, /mal configuré/);
+    assert.match(data.error, /ton-compte\/snaap-accounts/);
+  } finally {
+    await app.close();
+  }
+});
+
 test('synchronisation : sans dépôt configuré, message clair (503)', async () => {
   const dir = freshDir('non-configure');
   const app = createApp({ dataDir: path.join(dir, 'data'), appDir: path.join(__dirname, '..', 'app') });

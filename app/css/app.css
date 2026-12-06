@@ -1172,6 +1172,52 @@ img, video { max-width: 100%; }
 .story-drop.is-over { border-color: var(--jaune); background: rgba(255, 252, 0, 0.05); }
 .story-drop img { border-radius: 12px; max-height: 220px; object-fit: cover; }
 
+/* Problème de synchronisation : bandeau haut, au-dessus de l'application. */
+.sync-alert {
+  position: fixed;
+  top: calc(62px + env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  /* Centré par les marges, pas par transform : sinon la largeur s'effondre et
+     le texte s'empile sur quatre lignes. */
+  margin: 0 auto;
+  width: min(560px, calc(100% - 20px));
+  z-index: 8000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: rgba(40, 18, 22, 0.97);
+  border: 1px solid rgba(255, 92, 92, 0.5);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  color: var(--texte);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.sync-alert-txt { flex: 1 1 auto; min-width: 0; }
+.sync-alert-btn {
+  flex: none;
+  border: none;
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1a1400;
+  background: linear-gradient(135deg, var(--jaune), #ffe66d);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sync-alert-close {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--texte-doux);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
 /* ==================== SYNCHRONISATION ENTRE APPAREILS ==================== */
 
 .sync-box {

@@ -1,7 +1,7 @@
 {
   "name": "snaap",
   "productName": "Snaap",
-  "version": "1.5.5",
+  "version": "1.5.6",
   "description": "Snaap — la messagerie éphémère française : snaps, stories et discussions, pour Windows 11.",
   "main": "main.js",
   "author": {

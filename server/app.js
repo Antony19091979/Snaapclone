@@ -321,6 +321,16 @@ function createApp({ dataDir, appDir, log = () => {}, accountsConfig = null }) {
   function currentAccounts() {
     const config = (typeof accountsConfig === 'function' ? accountsConfig() : accountsConfig) || accountsForRequest();
     if (!config || !config.repo) return null;
+    // Un dépôt mal saisi (« proprio », « a/b/c », avec espaces) produisait une
+    // URL invalide puis une « erreur interne » : on répond explicitement.
+    if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(String(config.repo))) {
+      throw new ApiError(
+        400,
+        'Le dépôt de comptes est mal configuré (« ' +
+          String(config.repo).slice(0, 60) +
+          ' »). Il doit être de la forme « ton-compte/snaap-accounts » : corrige-le dans Réglages → Synchronisation.'
+      );
+    }
     const signature = config.repo + '|' + (config.token || '') + '|' + (config.branch || '');
     if (!accounts || signature !== accountsSignature) {
       accounts = new GitHubAccounts(config);
@@ -461,7 +471,7 @@ function createApp({ dataDir, appDir, log = () => {}, accountsConfig = null }) {
   api['GET /api/status'] = async () => ({
     ok: true,
     name: 'Snaap',
-    version: '1.5.5',
+    version: '1.5.6',
     clock: Date.now(),
   });
 

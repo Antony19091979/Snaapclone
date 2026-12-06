@@ -206,6 +206,12 @@
   </div>
 
   <div id="app" class="app" hidden>
+    <!-- Problème de synchronisation : reste affiché tant qu'on ne le ferme pas -->
+    <div class="sync-alert" id="sync-alert" hidden role="alert">
+      <span class="sync-alert-txt" id="sync-alert-text"></span>
+      <button class="sync-alert-btn" id="sync-alert-open">Réglages</button>
+      <button class="sync-alert-close" id="sync-alert-close" aria-label="Masquer">✕</button>
+    </div>
     <aside class="sidebar">
       <div class="sidebar-head">
         <button class="me-avatar" id="me-avatar" title="Mon profil">😎</button>

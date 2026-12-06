@@ -29,6 +29,32 @@ class AccountsError extends Error {
   }
 }
 
+// Message lisible pour un échec de transport (Wi-Fi absent, DNS, proxy…).
+// Sans cette conversion, la route répondait « Erreur interne du serveur » :
+// l'utilisateur ne pouvait pas savoir qu'il fallait une connexion.
+function networkError(error) {
+  const detail = String((error && (error.code || error.message)) || 'inconnu');
+  let hint = 'Vérifie la connexion Internet de cet appareil, puis réessaie.';
+  if (error && error.code === 'ENOTFOUND') hint = 'Nom de domaine introuvable : vérifie la connexion Internet.';
+  else if (error && error.code === 'ECONNREFUSED') hint = 'Le serveur refuse la connexion (pare-feu ou réseau).';
+  else if (error && error.code === 'ETIMEDOUT') hint = 'Le serveur ne répond pas : connexion trop lente ou bloquée.';
+  else if (/certificate|CERT|SSL|TLS/i.test(detail)) {
+    hint = "Certificat refusé par l'appareil : l'horloge du téléphone est peut-être fausse.";
+  }
+  return new AccountsError(502, 'Connexion à GitHub impossible (' + detail + '). ' + hint);
+}
+
+// Enveloppe un appel réseau : toute exception non déjà typée devient une
+// erreur explicite, jamais un 500 générique.
+async function guardTransport(promise) {
+  try {
+    return await promise;
+  } catch (error) {
+    if (error instanceof AccountsError) throw error;
+    throw networkError(error);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Appels HTTP (fetch natif ; repli http/https pour les Node plus anciens)
 // ---------------------------------------------------------------------------
@@ -125,9 +151,11 @@ class GitHubAccounts {
 
   // Lit un fichier JSON. Retourne { data, sha } ou { data: null, sha: null }.
   async readJson(path) {
-    const response = await this.fetch('GET', this.url(path) + '?ref=' + encodeURIComponent(this.branch), {
-      headers: this.headers(),
-    });
+    const response = await guardTransport(
+      this.fetch('GET', this.url(path) + '?ref=' + encodeURIComponent(this.branch), {
+        headers: this.headers(),
+      })
+    );
     if (response.status === 404) return { data: null, sha: null };
     if (response.status === 401 || response.status === 403) {
       throw new AccountsError(503, "Le dépôt de comptes refuse l'accès (jeton invalide ou expiré).");
@@ -145,7 +173,9 @@ class GitHubAccounts {
     const content = Buffer.from(JSON.stringify(data, null, 2), 'utf8').toString('base64');
     const body = { message: message || 'Snaap : mise à jour', content: content, branch: this.branch };
     if (sha) body.sha = sha;
-    const response = await this.fetch('PUT', this.url(path), { headers: this.headers(), body: body });
+    const response = await guardTransport(
+      this.fetch('PUT', this.url(path), { headers: this.headers(), body: body })
+    );
     if (response.status === 409 || response.status === 422) {
       throw new AccountsError(409, 'Conflit : ce fichier vient d\'être modifié. Réessaie.');
     }
@@ -159,10 +189,12 @@ class GitHubAccounts {
   }
 
   async deleteFile(path, sha, message) {
-    const response = await this.fetch('DELETE', this.url(path), {
-      headers: this.headers(),
-      body: { message: message || 'Snaap : suppression', sha: sha, branch: this.branch },
-    });
+    const response = await guardTransport(
+      this.fetch('DELETE', this.url(path), {
+        headers: this.headers(),
+        body: { message: message || 'Snaap : suppression', sha: sha, branch: this.branch },
+      })
+    );
     return response.status === 200 || response.status === 404;
   }
 
