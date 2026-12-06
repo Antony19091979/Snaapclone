@@ -57,6 +57,20 @@ jobs:
           find /tmp/nodejs-mobile -name "libnode.so" -o -name "*.so" | head -20
           echo "=== en-têtes ==="
           find /tmp/nodejs-mobile -name "node.h" | head -5
+          {
+            echo "## Arborescence nodejs-mobile"
+            echo '```'
+            find /tmp/nodejs-mobile -maxdepth 4 | sort | head -80
+            echo '```'
+            echo "## Bibliothèques .so"
+            echo '```'
+            find /tmp/nodejs-mobile -name "*.so" | sort
+            echo '```'
+            echo "## En-têtes node"
+            echo '```'
+            find /tmp/nodejs-mobile -name "node.h" | sort
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Installer les bibliothèques natives (4 architectures)
         run: |
