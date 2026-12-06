@@ -93,53 +93,65 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: Snaap ${{ steps.version.outputs.version }} — Windows 11
-          body: |
-            ## Snaap ${{ steps.version.outputs.version }} — la messagerie éphémère, en français 🇫🇷
-
-            ### Quelle version télécharger ?
-            | Fichier | Pour qui ? |
-            |---|---|
-            | **Snaap-Setup-${{ steps.version.outputs.version }}.exe** | Installation classique : raccourci sur le bureau et dans le menu Démarrer, désinstallation propre. |
-            | **Snaap-Portable-${{ steps.version.outputs.version }}.exe** | Aucune installation. Un seul fichier à lancer. |
-
-            ### Empreintes SHA-256 (vérifie ton téléchargement)
-
-            | Fichier | Taille | SHA-256 |
-            | --- | --- | --- |
-            ${{ steps.hashes.outputs.table }}
-
-            ```powershell
-            Get-FileHash .\Snaap-Portable-${{ steps.version.outputs.version }}.exe -Algorithm SHA256
-            ```
-
-            ### Fonctionnalités
-            - 📸 **Snaps** : photo, légende, durée d'affichage — ils s'effacent après lecture
-            - 🪄 **Studio IA** : images, GIF animés et vidéos générés sur l'appareil, gratuit et hors ligne
-            - ✨ **Stories** : publiées pour tes amis, visibles 24 h
-            - 💬 **Discussions** : messages qui disparaissent après 24 h, indicateur « écrit… »
-            - 👥 **Amis** : recherche par pseudo ou par code ami, demandes à accepter
-            - 🤖 **Caméra** : aperçu webcam affiché en direct, minuteur, import d'image, flash, diagnostic intégré
-            - 🎭 **18 effets** : filtres, couronne et chapeau 3D, visière AR, vision thermique et portrait flou (IA)
-            - 🪟 **Mode Duo** : deux comptes côte à côte dans la même fenêtre, séparateur déplaçable
-            - 🔒 **100 % local** : tout reste sur ton ordinateur, aucun serveur externe
-
-            ### Nouveautés de la 1.5.0 — des snaps vraiment éphémères
-
-            - ⏳ **Destruction garantie côté serveur** — le délai d'affichage est armé par le serveur à l'ouverture.
-              Fermer l'app, couper le réseau ou éteindre le PC pendant la lecture n'y change rien :
-              à l'échéance, le snap **et son fichier média** sont supprimés par le serveur.
-            - 👀 **Tableau de reçus de lecture en direct** — une carte dans *Discussions* liste **tous** tes snaps envoyés
-              (« Pas encore ouvert » → « Tout lu »), mise à jour instantanément quand ton ami ouvre, avec notification.
-            - 🪄 **Studio IA plus fidèle** — détection des **relations entre objets** (« un chat **sur** des montagnes »,
-              « un château **derrière** des arbres ») avec placement exact, bouton **« Améliorer mon prompt »** et **« Annuler »**.
-            - 🗺️ **Carte** — la recherche de ville **zoome vraiment** sur la ville, le plan se redimensionne correctement.
-            - 📍 **Localisation en temps réel corrigée** — suivi GPS continu, tes amis voient ton marqueur bouger **sans recharger**.
-            - 🎯 **AR mieux alignée** — les accessoires se posent au centre exact du visage détecté.
-            - Reprises des versions précédentes : Studio IA 100 % local, 18 effets 3D/AR/IA, Bitmoji maison, Mode Duo.
-
-            > Windows 11 peut afficher un avertissement SmartScreen car l'application n'est pas signée par un certificat payant.
-            > Clique sur **Informations complémentaires → Exécuter quand même**.
           draft: false
           prerelease: false
           overwrite_files: true
           files: release/*.exe
+          # Le corps est construit par sections (voir scripts/release-section.mjs) :
+          # les workflows Android et Windows publient en parallèle et ne doivent
+          # pas s'effacer mutuellement. Ici on n'ajoute donc AUCUN texte.
+          body: ''
+
+      - name: Ajouter la section Windows au corps de la release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          cat > windows-release-body.md <<'EOF'
+          ### 💻 Version Windows 11
+
+          | Fichier | Pour qui ? |
+          | --- | --- |
+          | **Snaap-Setup-${{ steps.version.outputs.version }}.exe** | Installation classique : raccourci sur le bureau et dans le menu Démarrer, désinstallation propre. |
+          | **Snaap-Portable-${{ steps.version.outputs.version }}.exe** | Aucune installation. Un seul fichier à lancer. |
+
+          ### Empreintes SHA-256 (vérifie ton téléchargement)
+
+          | Fichier | Taille | SHA-256 |
+          | --- | --- | --- |
+          ${{ steps.hashes.outputs.table }}
+
+          ```powershell
+          Get-FileHash .\Snaap-Portable-${{ steps.version.outputs.version }}.exe -Algorithm SHA256
+          ```
+
+          ### Fonctionnalités
+          - 📸 **Snaps** : photo, légende, durée d'affichage — ils s'effacent après lecture
+          - 🪄 **Studio IA** : images, GIF animés et vidéos générés sur l'appareil, gratuit et hors ligne
+          - ✨ **Stories** : publiées pour tes amis, visibles 24 h
+          - 💬 **Discussions** : messages qui disparaissent après 24 h, indicateur « écrit… »
+          - 👥 **Amis** : recherche par pseudo ou par code ami, demandes à accepter
+          - 🤖 **Caméra** : aperçu webcam affiché en direct, minuteur, import d'image, flash, diagnostic intégré
+          - 🎭 **18 effets** : filtres, couronne et chapeau 3D, visière AR, vision thermique et portrait flou (IA)
+          - 🪟 **Mode Duo** : deux comptes côte à côte dans la même fenêtre, séparateur déplaçable
+          - 🔒 **100 % local** : tout reste sur ton ordinateur, aucun serveur externe
+
+          ### Nouveautés de la 1.5.0 — des snaps vraiment éphémères
+
+          - ⏳ **Destruction garantie côté serveur** — le délai d'affichage est armé par le serveur à l'ouverture.
+            Fermer l'app, couper le réseau ou éteindre le PC pendant la lecture n'y change rien :
+            à l'échéance, le snap **et son fichier média** sont supprimés par le serveur.
+          - 👀 **Tableau de reçus de lecture en direct** — une carte dans *Discussions* liste **tous** tes snaps envoyés
+            (« Pas encore ouvert » → « Tout lu »), mise à jour instantanément quand ton ami ouvre.
+          - 🪄 **Studio IA plus fidèle** — détection des **relations entre objets** (« un chat **sur** des montagnes »,
+            « un château **derrière** des arbres »), boutons « Améliorer mon prompt » et « Annuler ».
+          - 🗺️ **Carte** — la recherche de ville **zoome vraiment** sur la ville.
+          - 📍 **Localisation en temps réel** — tes amis voient ton marqueur bouger **sans recharger**.
+          - 🎯 **AR mieux alignée** — les accessoires se posent au centre exact du visage détecté.
+
+          > Windows 11 peut afficher un avertissement SmartScreen car l'application n'est pas signée
+          > par un certificat payant. Clique sur **Informations complémentaires → Exécuter quand même**.
+          EOF
+          node scripts/release-section.mjs "$TAG" windows windows-release-body.md

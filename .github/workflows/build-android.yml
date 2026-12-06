@@ -281,17 +281,26 @@ jobs:
           # exécuter de commande, et le nom doit contenir la vraie version).
           NAME=$(basename Snaap-*-android.apk)
           {
+            echo "### 📱 Version Android — APK autonome"
             echo ""
-            echo "### 📱 Version Android (APK autonome)"
+            echo "| Fichier | Taille | SHA-256 |"
+            echo "| --- | --- | --- |"
+            echo "| \`$NAME\` | $SIZE o | \`$SHA\` |"
             echo ""
-            echo "**\`$NAME\`** — pour Android 15, 16 et 17 (et dès Android 8)."
-            echo "Le serveur Snaap tourne **dans le téléphone** : aucun PC n'est nécessaire."
-            echo "Installation : ouvre l'APK, autorise « Installer des applications inconnues », puis accepte la caméra et la localisation."
-            echo "SHA-256 : \`$SHA\` — $SIZE octets."
+            echo "Pour **Android 15, 16 et 17** (installable dès Android 8). Le serveur Snaap"
+            echo "tourne **dans le téléphone** : aucun PC n'est nécessaire."
             echo ""
-            echo "Cette version corrige la fermeture immédiate au démarrage : le moteur"
-            echo "Node embarqué est maintenant chargé correctement, et en cas de problème"
-            echo "un écran de diagnostic s'affiche (plus jamais de fermeture silencieuse)."
+            echo "**Installation :** ouvre l'APK, autorise « Installer des applications"
+            echo "inconnues », puis accepte la caméra et la localisation."
+            echo ""
+            echo "**Nouveau en 1.5.3 — démarrage réparé.** Cinq défauts empêchaient"
+            echo "l'application de s'ouvrir (bibliothèque native mal chargée, arguments du"
+            echo "moteur Node, modules incompatibles, module temps réel absent, service"
+            echo "d'arrière-plan). Ils sont corrigés. Si un problème survenait encore, un"
+            echo "**écran de diagnostic** s'affiche avec un bouton « Copier le rapport » —"
+            echo "plus jamais de fermeture silencieuse."
+            echo ""
+            echo "Toucher la notification « Snaap est actif » rouvre ce rapport."
             echo ""
           } > android-release-body.md
           echo "--- corps de release ---"
@@ -306,9 +315,13 @@ jobs:
 
       - name: Joindre l'APK à la release GitHub
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: Snaap-*-android.apk
-          overwrite_files: true
-          append_body: true
-          body_path: android-release-body.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          # 1) Le fichier binaire (idempotent).
+          gh release upload "$TAG" Snaap-*-android.apk --clobber
+          # 2) La section Android du corps, sans toucher à la section Windows.
+          #    (Un « body » global écrasait le texte de l'autre workflow.)
+          node scripts/release-section.mjs "$TAG" android android-release-body.md
