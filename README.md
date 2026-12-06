@@ -7,40 +7,41 @@ Prends un snap, publie une story, discute — et tout disparaît, comme il se do
 
 ## Télécharger
 
-**[⬇️ Télécharger Snaap 1.5.0 pour Windows 11](../../releases/latest)**
+**[⬇️ Télécharger Snaap 1.5.1 pour Windows 11](../../releases/latest)**
 
 Choisis ensuite :
 
 | Fichier | Pour qui ? |
 | --- | --- |
-| `Snaap-Setup-1.5.0.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
-| `Snaap-Portable-1.5.0.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
+| `Snaap-Setup-1.5.1.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
+| `Snaap-Portable-1.5.1.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
 
 > ⚠️ L'application n'est pas signée par un certificat commercial. Au premier lancement, Windows 11 affiche « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 **Le fichier n'est pas téléchargeable depuis ton poste ?** Double-clique sur
 [`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
-il construit `Snaap-Portable-1.5.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
+il construit `Snaap-Portable-1.5.1.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
 
-**Version 1.5.0 — empreintes SHA-256** :
+**Version 1.5.1 — empreintes SHA-256** :
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.5.0.exe` | 110 852 656 o | `251c1096…487b37` |
-| `Snaap-Setup-1.5.0.exe` | 121 834 518 o | `8a2b6599…20aa00` |
+| `Snaap-Portable-1.5.1.exe` | *calculée par la CI* | *voir la release* |
+| `Snaap-Setup-1.5.1.exe` | *calculée par la CI* | *voir la release* |
 
 ```powershell
-Get-FileHash .\Snaap-Portable-1.5.0.exe -Algorithm SHA256
+Get-FileHash .\Snaap-Portable-1.5.1.exe -Algorithm SHA256
 ```
 
-> Empreintes complètes dans les [notes de la release v1.5.0](../../releases/tag/v1.5.0).
+> Empreintes complètes dans les [notes de la release v1.5.1](../../releases/tag/v1.5.1).
 > La CI les recalcule à chaque tag : aucun binaire n'est publié sans son empreinte.
 
-## Nouveautés de la 1.5.0
+## Nouveautés de la 1.5
 
 - ⏳ **Snaps à destruction garantie côté serveur** — le délai d'affichage est
   désormais armé par le **serveur** au moment de l'ouverture, pas seulement par
-  le navigateur. Fermer la fenêtre, couper le Wi‑Fi, tuer l'application ou
+  le navigateur, et une **purge ciblée s'exécute à l'échéance exacte** : le
+  fichier média est effacé du disque, seul un reçu sans contenu subsiste. Fermer la fenêtre, couper le Wi‑Fi, tuer l'application ou
   éteindre le PC pendant la lecture **n'y change rien** : à l'échéance, le snap
   et son média sont supprimés du disque par le serveur, et il disparaît de la
   boîte de réception. Snapchat s'appuie sur le client ; Snaap ne le peut pas.
