@@ -20,9 +20,11 @@ android {
         versionCode 1520
         versionName '1.5.2'
         ndk {
-            // Les quatre architectures Android : téléphones récents (arm64),
-            // anciens (armv7), et émulateurs (x86_64 / x86).
-            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'
+            // Architectures utiles : téléphones récents (arm64), anciens (armv7),
+            // et émulateurs x86_64. x86 32 bits est exclu : libnode.so fourni
+            // par nodejs-mobile pour cette ABI est invalide, et aucun téléphone
+            // Android 15+ n'utilise cette architecture.
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
         }
         externalNativeBuild {
             cmake {

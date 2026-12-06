@@ -76,7 +76,9 @@ jobs:
           ROOT="$GITHUB_WORKSPACE/android/app"
           mkdir -p "$ROOT/src/main/jniLibs"
           installed=0
-          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+          # x86 est volontairement exclu : libnode.so x86 de nodejs-mobile 0.3.3
+          # est mal formé (incompatible elf_i386) et aucun téléphone n'est x86.
+          for abi in arm64-v8a armeabi-v7a x86_64; do
             # On accepte toutes les dispositions : <abi>/libnode.so, lib/<abi>/libnode.so, etc.
             found=$(find /tmp/njm -name "libnode.so" -path "*${abi}*" | head -1)
             if [ -z "$found" ]; then
