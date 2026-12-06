@@ -24,6 +24,7 @@
       durationMs: 0,
     },
     unreadTotal: 0,
+    receiptsExpanded: false, // tableau de reçus : 4 snaps ou tous
     settingsDraft: {},
     typingTimer: null,
     typingHideTimer: null,
@@ -919,12 +920,29 @@
     if (!host || !API.state.token) return;
     try {
       const data = await API.get('/api/snaps/sent');
-      const list = (data.snaps || []).slice(0, 4);
-      if (!list.length) {
+      const all = data.snaps || [];
+      if (!all.length) {
         host.innerHTML = '<p class="read-receipts-empty">Aucun snap envoyé pour l\'instant.</p>';
         return;
       }
-      host.innerHTML = list
+      // Résumé global : « 3 tout lus · 1 ouvert · 2 en attente »
+      let readTotal = 0;
+      let readOpened = 0;
+      let snapAllRead = 0;
+      for (const snap of all) {
+        const total = (snap.toUsers || []).length;
+        const opened = snap.openedCount || 0;
+        readTotal += total;
+        readOpened += Math.min(opened, total);
+        if (total > 0 && opened >= total) snapAllRead += 1;
+      }
+      const summary = '<p class="read-receipts-summary">' +
+        snapAllRead + ' sur ' + all.length + ' snap' + (all.length > 1 ? 's' : '') + ' tout lu' +
+        (readOpened > 0 ? ' · ' + readOpened + '/' + readTotal + ' lecture' + (readTotal > 1 ? 's' : '') : '') +
+        '</p>';
+      // On garde les 4 plus récents visibles, et un dépliage si besoin.
+      const list = state.receiptsExpanded ? all : all.slice(0, 4);
+      host.innerHTML = summary + list
         .map((snap) => {
           const opened = snap.openedCount || 0;
           const total = (snap.toUsers || []).length;
@@ -942,7 +960,19 @@
             '</div>'
           );
         })
-        .join('');
+        .join('') +
+        (all.length > 4
+          ? '<button class="read-receipts-more" id="read-receipts-more">' +
+            (state.receiptsExpanded ? 'Voir moins' : 'Voir les ' + all.length + ' snaps') +
+            '</button>'
+          : '');
+      const more = $('#read-receipts-more');
+      if (more) {
+        more.addEventListener('click', () => {
+          state.receiptsExpanded = !state.receiptsExpanded;
+          refreshReadReceipts();
+        });
+      }
     } catch {
       host.innerHTML = '';
     }

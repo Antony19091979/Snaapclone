@@ -2159,6 +2159,17 @@ body.studio-only .studio-head p::after {
 .read-receipts.is-collapsed .read-receipts-body { display: none; }
 .read-receipts-body { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .read-receipts-empty { margin: 0; font-size: 12px; color: var(--texte-faible); }
+.read-receipts-summary {
+  margin: 0 0 2px; font-size: 11px; letter-spacing: 0.02em;
+  color: var(--texte-faible); text-transform: uppercase;
+}
+.read-receipts-more {
+  align-self: flex-start; margin-top: 2px; padding: 4px 8px;
+  background: transparent; border: 1px solid var(--bordure);
+  border-radius: 8px; color: var(--texte-faible);
+  font: inherit; font-size: 11px; cursor: pointer;
+}
+.read-receipts-more:hover { color: var(--texte); border-color: var(--jaune); }
 .read-receipt { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
 .read-receipt-dot { width: 8px; height: 8px; border-radius: 999px; flex: none; background: #6b7280; }
 .read-receipt-dot.is-read { background: var(--turquoise); box-shadow: 0 0 8px rgba(78, 205, 196, 0.6); }
