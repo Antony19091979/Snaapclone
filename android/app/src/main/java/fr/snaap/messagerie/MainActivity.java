@@ -341,7 +341,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " SnaapAndroid/1.5.3");
+        s.setUserAgentString(s.getUserAgentString() + " SnaapAndroid/1.5.4");
 
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new NativeBridge(), "SnaapNative");

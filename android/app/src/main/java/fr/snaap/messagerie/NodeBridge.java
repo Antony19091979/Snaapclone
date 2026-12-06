@@ -23,7 +23,7 @@ final class NodeBridge {
 
     private static final String TAG = "SnaapNode";
     private static final int SERVER_PORT = 4173;
-    private static final String VERSION_TAG = "1.5.3";
+    private static final String VERSION_TAG = "1.5.4";
 
     private static boolean loaded = false;
     private static String loadError = null;

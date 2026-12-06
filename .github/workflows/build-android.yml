@@ -293,7 +293,7 @@ jobs:
             echo "**Installation :** ouvre l'APK, autorise « Installer des applications"
             echo "inconnues », puis accepte la caméra et la localisation."
             echo ""
-            echo "**Nouveau en 1.5.3 — démarrage réparé.** Cinq défauts empêchaient"
+            echo "**Nouveau en 1.5.4 — démarrage réparé.** Cinq défauts empêchaient"
             echo "l'application de s'ouvrir (bibliothèque native mal chargée, arguments du"
             echo "moteur Node, modules incompatibles, module temps réel absent, service"
             echo "d'arrière-plan). Ils sont corrigés. Si un problème survenait encore, un"
