@@ -205,6 +205,14 @@ défaut, clavier qui masque la barre d'onglets pendant la saisie.
 | --- |
 | ![Carte zoom](docs/28-carte-zoom.png) |
 
+| Android — caméra | Android — discussions |
+| --- | --- |
+| ![Android caméra](docs/29-android-camera.png) | ![Android discussions](docs/30-android-discussions.png) |
+
+| Android — Studio IA | Android — carte |
+| --- | --- |
+| ![Android Studio](docs/31-android-studio.png) | ![Android carte](docs/32-android-carte.png) |
+
 ## Caméra, effets 3D, réalité augmentée et IA
 
 ### La caméra
