@@ -186,20 +186,24 @@ jobs:
       - name: Publier le diagnostic du build (annotations)
         if: always()
         run: |
-          set -uo pipefail
-          # Les lignes d'erreur deviennent des annotations : elles restent
-          # visibles même quand les journaux ne sont pas accessibles.
+          # Cette étape ne doit JAMAIS faire échouer le build : elle informe.
+          set +e
           if [ -f /tmp/gradle.log ]; then
-            grep -E "^e: |error:|FAILURE:|Caused by:|What went wrong|Execution failed|> Task .* FAILED" /tmp/gradle.log \
-              | head -10 \
-              | while IFS= read -r line; do
-                  echo "::error::${line//$'\n'/ }"
-                done
-            echo "----- 40 dernières lignes -----"
-            tail -n 40 /tmp/gradle.log
+            errors=$(grep -E "^e: |error:|FAILURE:|Caused by:|What went wrong|Execution failed|> Task .* FAILED" /tmp/gradle.log | head -10)
+            if [ -n "$errors" ]; then
+              printf '%s\n' "$errors" | while IFS= read -r line; do
+                echo "::error::${line}"
+              done
+              echo "----- 40 dernières lignes -----"
+              tail -n 40 /tmp/gradle.log
+            else
+              echo "Gradle : aucune erreur dans le journal."
+              tail -n 15 /tmp/gradle.log
+            fi
           else
-            echo "::error::aucun journal Gradle produit"
+            echo "Aucun journal Gradle produit."
           fi
+          exit 0
 
       - name: Marquer l'échec si le build a échoué
         if: steps.build.outputs.code != '0'
