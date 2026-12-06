@@ -7,30 +7,30 @@ Prends un snap, publie une story, discute — et tout disparaît, comme il se do
 
 ## Télécharger
 
-**[⬇️ Télécharger Snaap 1.3.0 pour Windows 11](../../releases/latest)**
+**[⬇️ Télécharger Snaap 1.3.1 pour Windows 11](../../releases/latest)**
 
 Choisis ensuite :
 
 | Fichier | Pour qui ? |
 | --- | --- |
-| `Snaap-Setup-1.3.0.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
-| `Snaap-Portable-1.3.0.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
+| `Snaap-Setup-1.3.1.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
+| `Snaap-Portable-1.3.1.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
 
 > ⚠️ L'application n'est pas signée par un certificat commercial. Au premier lancement, Windows 11 affiche « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 **Le fichier n'est pas téléchargeable depuis ton poste ?** Double-clique sur
 [`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
-il construit `Snaap-Portable-1.3.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
+il construit `Snaap-Portable-1.3.1.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
 
-**Version 1.3.0 — empreintes SHA-256** :
+**Version 1.3.1 — empreintes SHA-256** :
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.3.0.exe` | 110 820 988 octets | `0577ec35a93628193155d0a0f1623c3ee5f6ecb631177cdf214e94ed6c7ec243` |
-| `Snaap-Setup-1.3.0.exe` | 121 798 991 octets | `f73420875b0a642831157bd3a9fcba5afc1d1b8aab9baad7f1cb62e07ea30df3` |
+| `Snaap-Portable-1.3.1.exe` | voir la page de la version | publiée avec la version |
+| `Snaap-Setup-1.3.1.exe` | voir la page de la version | publiée avec la version |
 
 ```powershell
-Get-FileHash .\Snaap-Portable-1.3.0.exe -Algorithm SHA256
+Get-FileHash .\Snaap-Portable-1.3.1.exe -Algorithm SHA256
 ```
 
 ## Fonctionnalités
@@ -152,7 +152,7 @@ Aucune bibliothèque externe, aucun envoi de données, aucun compte :
 
 ## Studio IA — des images, des vidéos et des GIF, gratuitement
 
-Le **Studio IA** (nouveau dans la 1.3.0) est un générateur complet qui tourne
+Le **Studio IA** (nouveau dans la 1.3.0, accessible sans compte depuis la 1.3.1) est un générateur complet qui tourne
 entièrement dans le navigateur ou dans l'application : **aucun serveur, aucune
 clé d'API, aucun compte, 0 €**.
 
@@ -177,6 +177,20 @@ clé d'API, aucun compte, 0 €**.
 3. **Graine reproductible** — le même numéro de graine + le même prompt redonnent
    exactement la même création. Les décors (étoiles, immeubles, arbres) sont
    figés : seule l'animation bouge.
+
+### Sans compte, et même dans un aperçu intégré
+- **Studio accessible sans compte** : depuis l'écran de connexion, le bouton
+  **« Essayer le Studio IA sans compte »** (ou l'adresse `/?studio=1`) ouvre
+  directement le studio. Tout y fonctionne : création, aperçu en direct, PNG,
+  GIF et vidéo. Seul l'envoi en snap demande un compte (gratuit).
+- **Caméra dans un aperçu intégré** : un aperçu affiché dans un cadre (iframe)
+  sans autorisation caméra est **bloqué par le navigateur** — ce n'est pas un
+  défaut de Snaap. Dans ce cas, un bandeau **« Caméra bloquée dans cet aperçu »**
+  apparaît avec un bouton **« Ouvrir dans un onglet »** : dans un vrai onglet, la
+  caméra fonctionne. Le message d'erreur de la caméra explique la même chose, et
+  l'import d'image reste disponible partout.
+- **Application de bureau** (`Snaap-Setup` / `Snaap-Portable`) : aucune de ces
+  limitations, la caméra s'ouvre directement.
 
 ### Le rendu, en direct
 - **Aperçu en temps réel** : une boucle `requestAnimationFrame` redessine la scène

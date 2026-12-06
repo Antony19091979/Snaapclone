@@ -6,7 +6,7 @@ cd /d "%~dp0"
 
 echo.
 echo  ============================================================
-echo   Snaap - je fabrique ton fichier Snaap-Portable-1.3.0.exe
+echo   Snaap - je fabrique ton fichier Snaap-Portable-1.3.1.exe
 echo  ============================================================
 echo.
 echo   Cette operation se fait entierement sur TON ordinateur.
@@ -32,11 +32,11 @@ if errorlevel 1 goto :echec
 
 echo.
 echo  [4/4] Verification du fichier...
-if exist "release\Snaap-Portable-1.3.0.exe" goto :succes
+if exist "release\Snaap-Portable-1.3.1.exe" goto :succes
 del /q "build\icon.ico" 2>nul
 call npx electron-builder --win portable --x64
 if errorlevel 1 goto :echec
-if exist "release\Snaap-Portable-1.3.0.exe" goto :succes
+if exist "release\Snaap-Portable-1.3.1.exe" goto :succes
 goto :echec
 
 :succes
@@ -44,7 +44,7 @@ echo.
 echo  ============================================================
 echo   TERMINE ! Ton fichier est pret :
 echo.
-echo     %~dp0release\Snaap-Portable-1.3.0.exe
+echo     %~dp0release\Snaap-Portable-1.3.1.exe
 echo.
 echo   Double-clique dessus pour lancer Snaap, sans installation.
 echo  ============================================================

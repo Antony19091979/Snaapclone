@@ -79,7 +79,7 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: Snaap ${{ steps.version.outputs.version }} — Windows 11
           body: |
-            ## Snaap 1.3.0 — la messagerie éphémère, en français 🇫🇷
+            ## Snaap 1.3.1 — la messagerie éphémère, en français 🇫🇷
 
             ### Quelle version télécharger ?
             | Fichier | Pour qui ? |
@@ -98,7 +98,7 @@ jobs:
             - 🪟 **Mode Duo** : deux comptes côte à côte dans la même fenêtre, séparateur déplaçable
             - 🔒 **100 % local** : tout reste sur ton ordinateur, aucun serveur externe
 
-            ### Nouveautés de la 1.3.0 — le Studio IA
+            ### Nouveautés de la 1.3.1 — Studio IA accessible à tous
             - 🪄 **Studio IA génératif** : un nouvel espace pour créer des **images**, des **GIF animés** et des **vidéos WebM**, gratuitement, sur ton appareil.
             - **16 styles** procéduraux : nébuleuse, océan, forêt, ville néon, portrait abstrait, pixel art, aquarelle, cristal, ville, désert, aurore, marbre, abstrait coloré.
             - **Prompt en français** : les couleurs et les formes suivent tes mots (« violette et dorée » donne du violet puis de l'or).

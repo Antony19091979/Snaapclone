@@ -23,6 +23,7 @@
     settingsDraft: {},
     typingTimer: null,
     typingHideTimer: null,
+    studioOnly: false,
   };
 
   const AVATAR_COLORS = ['#FFFC00', '#FF6B6B', '#4ECDC4', '#A78BFA', '#F472B6', '#60A5FA', '#FBBF24', '#34D399', '#FB923C', '#38BDF8'];
@@ -55,8 +56,9 @@
   }
 
   async function init() {
-    $('#auth-version').textContent = 'v1.3.0';
+    $('#auth-version').textContent = 'v1.3.1';
     bindAuth();
+    bindFrameGuard();
     bindNavigation();
     bindCameraView();
     bindChatView();
@@ -79,6 +81,93 @@
         API.clearSession();
       }
     }
+    // ?studio=1 (ou le bouton « Essayer sans compte ») ouvre le Studio IA seul
+    if (new URLSearchParams(location.search).get('studio') === '1') {
+      startStudioOnly();
+      return;
+    }
+    showAuth();
+  }
+
+  // ====================================================================
+  // Aperçu intégré : signaler que la caméra y est bloquée
+  // ====================================================================
+  const frameGuard = { armed: false, shown: false };
+
+  // Affiche le bandeau « caméra bloquée » (une fois) : appelé seulement quand
+  // getUserMedia a réellement échoué dans un cadre.
+  function showFrameGuard() {
+    if (!frameGuard.armed || frameGuard.shown) return;
+    const warning = $('#frame-warning');
+    if (!warning) return;
+    frameGuard.shown = true;
+    warning.hidden = false;
+  }
+
+  function bindFrameGuard() {
+    const warning = $('#frame-warning');
+    if (!warning) return;
+    // Dans un cadre (iframe) sans permission caméra, on prévient une seule fois
+    let inFrame = false;
+    try {
+      inFrame = window.self !== window.top;
+    } catch {
+      inFrame = true;
+    }
+    if (!inFrame) return;
+    if (sessionStorage.getItem('snaap.frameWarnDismissed') === '1') return;
+    frameGuard.armed = true;
+    // L'adresse est affichée dans le bandeau : si le navigateur bloque l'ouverture
+    // d'un onglet depuis un cadre, l'utilisateur peut la copier à la main.
+    const target = location.origin + location.pathname + (API.state.token ? '' : '?studio=1');
+    const urlEl = $('#frame-warning-url');
+    if (urlEl) urlEl.textContent = target;
+    $('#frame-warning-open').addEventListener('click', () => {
+      let opened = null;
+      try {
+        opened = window.open(target, '_blank', 'noopener');
+      } catch {
+        opened = null;
+      }
+      if (!opened) {
+        // popup bloquée : on affiche l'adresse et on la copie
+        if (urlEl) urlEl.hidden = false;
+        try {
+          navigator.clipboard.writeText(target);
+          UI.toast('Adresse copiée : colle-la dans un nouvel onglet pour activer la caméra.', 'ok');
+        } catch {
+          UI.toast('Copie l’adresse affichée dans un nouvel onglet pour activer la caméra.', 'err');
+        }
+      }
+    });
+    $('#frame-warning-close').addEventListener('click', () => {
+      sessionStorage.setItem('snaap.frameWarnDismissed', '1');
+      warning.hidden = true;
+    });
+  }
+
+  // ====================================================================
+  // Mode « Studio libre » : créer des images sans compte
+  // ====================================================================
+  function startStudioOnly() {
+    $('#auth-screen').hidden = true;
+    $('#app').hidden = false;
+    document.body.classList.add('studio-only');
+    state.studioOnly = true;
+    document.title = 'Snaap — Studio IA';
+    // Le pseudo affiché reste neutre : aucun compte n'est créé
+    $('#me-displayname').textContent = 'Studio IA';
+    $('#me-username').textContent = 'sans compte — 100 % local';
+    $('#me-avatar').textContent = '🪄';
+    $('#btn-settings').hidden = true;
+    $('#conn-label').textContent = 'Local';
+    switchView('studio');
+  }
+
+  // Quitter le mode libre : on retourne à l'écran de connexion
+  function leaveStudioOnly() {
+    document.body.classList.remove('studio-only');
+    state.studioOnly = false;
     showAuth();
   }
 
@@ -88,6 +177,13 @@
   let authMode = 'login';
 
   function bindAuth() {
+    const studioLink = $('#auth-studio-open');
+    if (studioLink) {
+      studioLink.addEventListener('click', () => {
+        history.replaceState(null, '', location.pathname + '?studio=1');
+        startStudioOnly();
+      });
+    }
     for (const tab of $$('.auth-tab')) {
       tab.addEventListener('click', () => switchAuthMode(tab.dataset.mode));
     }
@@ -149,6 +245,13 @@
 
   function showAuth() {
     API.disconnectRealtime();
+    if (state.studioOnly) {
+      // on quitte le mode « sans compte » proprement
+      document.body.classList.remove('studio-only');
+      state.studioOnly = false;
+      if (window.Studio) window.Studio.stopLoop();
+      $('#btn-settings').hidden = false;
+    }
     $('#app').hidden = true;
     $('#auth-screen').hidden = false;
     switchAuthMode('login');
@@ -157,6 +260,10 @@
 
   async function enterApp(user, friendCode) {
     API.state.user = user;
+    document.body.classList.remove('studio-only');
+    state.studioOnly = false;
+    $('#btn-settings').hidden = false;
+    if (location.search.includes('studio=1')) history.replaceState(null, '', location.pathname);
     $('#auth-screen').hidden = true;
     $('#app').hidden = false;
     applyMe();
@@ -242,6 +349,13 @@
     if (window.Studio) {
       if (view === 'studio') window.Studio.refresh();
       else window.Studio.stopLoop();
+    }
+    // En mode libre, seules les vues locales existent : on revient au studio
+    if (state.studioOnly && view !== 'studio') {
+      state.view = 'studio';
+      for (const item of $$('.nav-item')) item.classList.toggle('is-active', item.dataset.view === 'studio');
+      for (const section of $$('.view')) section.classList.toggle('is-active', section.id === 'view-studio');
+      if (window.Studio) window.Studio.refresh();
     }
     if (view !== 'camera' && Camera.isRunning()) {
       Camera.stop();
@@ -382,6 +496,7 @@
       $('#fx-panel').hidden = true;
       cameraFallbackMessage(Camera.describeError(error));
       UI.toast(Camera.describeError(error), 'err');
+      if (error && (error.name === 'NotAllowedError' || error.name === 'SecurityError')) showFrameGuard();
       openCameraSettings({ quiet: true });
       const out = $('#cam-diag-out');
       if (out) out.textContent = 'Dernière erreur : ' + Camera.describeError(error);
@@ -750,6 +865,10 @@
     window.addEventListener('snaap:studio-snap', (event) => {
       const dataUrl = event.detail && event.detail.dataUrl;
       if (!dataUrl) return;
+      if (state.studioOnly) {
+        UI.toast('Crée un compte (gratuit) pour envoyer tes créations en snap. Le téléchargement, lui, marche déjà.', 'err');
+        return;
+      }
       openSendModal(dataUrl);
     });
   }

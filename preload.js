@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('snaapDesktop', {
   platform: process.platform,
   apiBase: port ? `http://127.0.0.1:${port}` : '',
   wsUrl: port ? `ws://127.0.0.1:${port}/ws` : '',
-  version: process.env.npm_package_version || '1.3.0',
+  version: process.env.npm_package_version || '1.3.1',
   // Diagnostic caméra (Windows uniquement)
   cameraStatus: () => ipcRenderer.invoke('snaap:camera-status'),
   openCameraSettings: () => ipcRenderer.invoke('snaap:open-camera-settings'),

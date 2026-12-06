@@ -64,9 +64,27 @@
   // =====================================================================
   // Démarrage / arrêt de la caméra
   // =====================================================================
+  // Un aperçu web passe parfois par une iframe. Sans allow="camera",
+  // Chrome refuse getUserMedia (NotAllowedError) et aucun script ne peut
+  // contourner ce blocage : on explique quoi faire au lieu de laisser croire
+  // que la webcam est débranchée.
+  function inRestrictedFrame() {
+    try {
+      return window.self !== window.top;
+    } catch {
+      return true; // accès au parent interdit = frame
+    }
+  }
+
   function describeError(error) {
     const name = (error && error.name) || '';
     if (name === 'NotAllowedError' || name === 'SecurityError') {
+      if (inRestrictedFrame()) {
+        return (
+          "La caméra est bloquée par l'aperçu intégré (cadre sans autorisation caméra). " +
+          "Ouvre Snaap dans un onglet à part avec le bouton ci-dessous pour l'activer — l'import d'image, lui, fonctionne ici."
+        );
+      }
       return "Accès à la caméra refusé. Ouvre les Réglages Windows → Confidentialité et sécurité → Caméra, autorise les applications de bureau, puis réessaie.";
     }
     if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
@@ -110,7 +128,9 @@
       throw new Error(
         window.snaapDesktop
           ? "La caméra n'est pas accessible dans cette fenêtre. Ferme Snaap et relance-le, ou importe une image."
-          : "Aucune caméra détectée sur cet ordinateur. Tu peux importer une image à la place."
+          : inRestrictedFrame()
+            ? "La caméra est bloquée dans cet aperçu intégré. Ouvre Snaap dans un onglet à part pour l'activer, ou importe une image."
+            : "Aucune caméra détectée sur cet ordinateur. Tu peux importer une image à la place."
       );
     }
     let lastError = null;
@@ -479,6 +499,7 @@
     countdownThenCapture,
     diagnose,
     describeError,
+    inRestrictedFrame,
     isRunning: () => state.running,
   };
 })();
