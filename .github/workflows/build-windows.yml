@@ -79,7 +79,7 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: Snaap ${{ steps.version.outputs.version }} — Windows 11
           body: |
-            ## Snaap 1.4.0 — la messagerie éphémère, en français 🇫🇷
+            ## Snaap ${{ steps.version.outputs.version }} — la messagerie éphémère, en français 🇫🇷
 
             ### Quelle version télécharger ?
             | Fichier | Pour qui ? |
@@ -98,15 +98,19 @@ jobs:
             - 🪟 **Mode Duo** : deux comptes côte à côte dans la même fenêtre, séparateur déplaçable
             - 🔒 **100 % local** : tout reste sur ton ordinateur, aucun serveur externe
 
-            ### Nouveautés de la 1.4.0 — Studio IA fidèle + Carte des amis
-            - 🪄 **Studio IA génératif** : un nouvel espace pour créer des **images**, des **GIF animés** et des **vidéos WebM**, gratuitement, sur ton appareil.
-            - **16 styles** procéduraux : nébuleuse, océan, forêt, ville néon, portrait abstrait, pixel art, aquarelle, cristal, ville, désert, aurore, marbre, abstrait coloré.
-            - **Prompt en français** : les couleurs et les formes suivent tes mots (« violette et dorée » donne du violet puis de l'or).
-            - **Aperçu en direct** à 50–60 i/s, avec un mode flux, une boucle lente ou une image fixe.
-            - **Exports** : PNG haute résolution, GIF animé (encodeur maison, sans bibliothèque) et vidéo WebM de 4 s.
-            - **Galerie locale** + envoi direct d'une création en snap à tes amis.
-            - **Graine reproductible** : le même numéro redonne exactement la même création.
-            - Reprise de la 1.2.0 : caméra robuste, 18 effets 3D/AR/IA, moteur maison et mode Duo.
+            ### Nouveautés de la 1.5.0 — des snaps vraiment éphémères
+
+            - ⏳ **Destruction garantie côté serveur** — le délai d'affichage est armé par le serveur à l'ouverture.
+              Fermer l'app, couper le réseau ou éteindre le PC pendant la lecture n'y change rien :
+              à l'échéance, le snap **et son fichier média** sont supprimés par le serveur.
+            - 👀 **Tableau de reçus de lecture en direct** — une carte dans *Discussions* liste **tous** tes snaps envoyés
+              (« Pas encore ouvert » → « Tout lu »), mise à jour instantanément quand ton ami ouvre, avec notification.
+            - 🪄 **Studio IA plus fidèle** — détection des **relations entre objets** (« un chat **sur** des montagnes »,
+              « un château **derrière** des arbres ») avec placement exact, bouton **« Améliorer mon prompt »** et **« Annuler »**.
+            - 🗺️ **Carte** — la recherche de ville **zoome vraiment** sur la ville, le plan se redimensionne correctement.
+            - 📍 **Localisation en temps réel corrigée** — suivi GPS continu, tes amis voient ton marqueur bouger **sans recharger**.
+            - 🎯 **AR mieux alignée** — les accessoires se posent au centre exact du visage détecté.
+            - Reprises des versions précédentes : Studio IA 100 % local, 18 effets 3D/AR/IA, Bitmoji maison, Mode Duo.
 
             > Windows 11 peut afficher un avertissement SmartScreen car l'application n'est pas signée par un certificat payant.
             > Clique sur **Informations complémentaires → Exécuter quand même**.
