@@ -26,15 +26,15 @@ il construit `Snaap-Portable-1.5.0.exe` directement sur ton PC (voir [`portable/
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.5.0.exe` | *publiée avec la release* | *publiée avec la release* |
-| `Snaap-Setup-1.5.0.exe` | *publiée avec la release* | *publiée avec la release* |
+| `Snaap-Portable-1.5.0.exe` | 110 852 656 o | `251c1096…487b37` |
+| `Snaap-Setup-1.5.0.exe` | 121 834 518 o | `8a2b6599…20aa00` |
 
 ```powershell
 Get-FileHash .\Snaap-Portable-1.5.0.exe -Algorithm SHA256
 ```
 
-> Les binaires de la 1.5.0 sont produits par la CI à chaque tag : les tailles et
-> empreintes exactes apparaissent dans les notes de la release GitHub.
+> Empreintes complètes dans les [notes de la release v1.5.0](../../releases/tag/v1.5.0).
+> La CI les recalcule à chaque tag : aucun binaire n'est publié sans son empreinte.
 
 ## Nouveautés de la 1.5.0
 
@@ -131,6 +131,14 @@ Get-FileHash .\Snaap-Portable-1.5.0.exe -Algorithm SHA256
 | Mon Bitmoji | |
 | --- | --- |
 | ![Bitmoji](docs/23-bitmoji.png) | |
+
+| Reçus de lecture en direct | Studio : « un chat sur des montagnes » |
+| --- | --- |
+| ![Reçus de lecture](docs/26-reçus-lecture.png) | ![Studio relations](docs/27-studio-relations.png) |
+
+| Carte zoomée sur une ville |
+| --- |
+| ![Carte zoom](docs/28-carte-zoom.png) |
 
 ## Caméra, effets 3D, réalité augmentée et IA
 
