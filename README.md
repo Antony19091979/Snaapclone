@@ -26,8 +26,8 @@ il construit `Snaap-Portable-1.4.0.exe` directement sur ton PC (voir [`portable/
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.4.0.exe` | voir la page de la version | publiée avec la version |
-| `Snaap-Setup-1.4.0.exe` | voir la page de la version | publiée avec la version |
+| `Snaap-Portable-1.4.0.exe` | 110 867 701 o | `4d742fea…49a547` |
+| `Snaap-Setup-1.4.0.exe` | 121 825 365 o | `5b1e60bf…ae0ac8` |
 
 ```powershell
 Get-FileHash .\Snaap-Portable-1.4.0.exe -Algorithm SHA256
