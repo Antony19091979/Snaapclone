@@ -166,8 +166,20 @@ jobs:
         run: |
           set -uo pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace assembleRelease > /tmp/gradle.log 2>&1
-          code=$?
+          code=1
+          for attempt in 1 2 3; do
+            echo "=== Tentative $attempt ==="
+            ./gradlew --no-daemon --stacktrace assembleRelease > /tmp/gradle.log 2>&1
+            code=$?
+            if [ "$code" -eq 0 ]; then break; fi
+            # 429 = limite de débit Maven : on attend avant de réessayer.
+            if grep -qE "status code 429|Too Many Requests|Could not GET|Connection reset|Read timed out" /tmp/gradle.log; then
+              echo "Réseau Maven saturé : nouvelle tentative dans $((attempt * 20)) s…"
+              sleep $((attempt * 20))
+              continue
+            fi
+            break
+          done
           echo "code=$code" >> "$GITHUB_OUTPUT"
           tail -n 120 /tmp/gradle.log
 
