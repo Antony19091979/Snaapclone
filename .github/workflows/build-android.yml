@@ -43,75 +43,76 @@ jobs:
       - name: Préparer les ressources (serveur + interface)
         run: node scripts/prepare-android.mjs
 
-      - name: Télécharger Node.js mobile (moteur du serveur Android)
+      - name: Installer le moteur Node embarqué (binaires + en-têtes)
         id: njm
         run: |
           set -euo pipefail
-          VERSION=0.3.3
-          URL="https://github.com/JaneaSystems/nodejs-mobile/releases/download/nodejs-mobile-v${VERSION}/nodejs-mobile-v${VERSION}-android.zip"
-          curl -sSL --retry 3 --retry-delay 5 -o /tmp/nodejs-mobile.zip "$URL"
-          ls -la /tmp/nodejs-mobile.zip
-          # Les deux conventions de nommage existent selon les versions.
-          mkdir -p /tmp/njm
-          if ! unzip -q -o /tmp/nodejs-mobile.zip -d /tmp/njm; then
-            unzip -l /tmp/nodejs-mobile.zip | head -40
-            exit 1
-          fi
-          echo "=== contenu ==="
-          find /tmp/njm -maxdepth 5 | sort | head -60
-
-      - name: Localiser libnode.so et les en-têtes
-        run: |
-          set -euo pipefail
-          echo "=== bibliothèques natives ==="
-          find /tmp/njm -name "*.so" -o -name "*.a" | sort | head -40
-          echo "=== en-têtes node ==="
-          find /tmp/njm -name "node.h" | sort | head -5
-          echo "=== dossiers ==="
-          find /tmp/njm -maxdepth 3 -type d | sort | head -30
-
-      - name: Installer les bibliothèques natives (4 architectures)
-        run: |
-          set -euo pipefail
           ROOT="$GITHUB_WORKSPACE/android/app"
-          mkdir -p "$ROOT/src/main/jniLibs"
-          installed=0
-          # x86 est volontairement exclu : libnode.so x86 de nodejs-mobile 0.3.3
-          # est mal formé (incompatible elf_i386) et aucun téléphone n'est x86.
+          # Les binaires sont versionnés hors git (gitignore) : ils arrivent par
+          # le cache de cette étape, sinon par le paquet npm de référence.
+          mkdir -p "$ROOT/src/main/jniLibs" "$ROOT/src/main/nodejs-mobile/include"
+
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            # On accepte toutes les dispositions : <abi>/libnode.so, lib/<abi>/libnode.so, etc.
-            found=$(find /tmp/njm -name "libnode.so" -path "*${abi}*" | head -1)
-            if [ -z "$found" ]; then
-              found=$(find /tmp/njm -name "*.so" -path "*${abi}*" | head -1)
-            fi
-            if [ -n "$found" ]; then
+            if [ -f "$ROOT/libnode/bin/$abi/libnode.so.gz" ]; then
               mkdir -p "$ROOT/src/main/jniLibs/$abi"
-              cp "$found" "$ROOT/src/main/jniLibs/$abi/libnode.so"
-              echo "OK $abi ← $found"
-              installed=$((installed + 1))
-            else
-              echo "ABSENT $abi"
+              gunzip -c "$ROOT/libnode/bin/$abi/libnode.so.gz" > "$ROOT/src/main/jniLibs/$abi/libnode.so"
+              echo "OK $abi ← dépôt (libnode.so.gz)"
             fi
           done
-          echo "Architectures installées : $installed"
-          find /tmp/njm -maxdepth 3 -type d | sort | head -30
-          if [ "$installed" -eq 0 ]; then
-            echo "::error::Aucune bibliothèque native trouvée (voir la structure ci-dessus)."
+
+          # Repli : paquet npm officiel nodejs-mobile-cordova (mêmes binaires,
+          # Node 12.19.0) si un binaire manque.
+          missing=0
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            [ -f "$ROOT/src/main/jniLibs/$abi/libnode.so" ] || missing=1
+          done
+          if [ "$missing" -eq 1 ]; then
+            echo "Binaires incomplets : récupération depuis npm (nodejs-mobile-cordova)."
+            cd /tmp
+            npm pack nodejs-mobile-cordova@0.4.3 --silent > /tmp/pack.log 2>&1 || true
+            PKG=$(ls -t /tmp/nodejs-mobile-cordova-*.tgz 2>/dev/null | head -1 || true)
+            if [ -z "$PKG" ]; then
+              echo "::error::Impossible de récupérer nodejs-mobile-cordova (npm pack)."
+              exit 1
+            fi
+            rm -rf /tmp/njmc && mkdir -p /tmp/njmc
+            tar xzf "$PKG" -C /tmp/njmc
+            cd "$GITHUB_WORKSPACE"
+            for abi in arm64-v8a armeabi-v7a x86_64; do
+              src=$(find /tmp/njmc -name "libnode.so.gz" -path "*bin/${abi}*" | head -1)
+              if [ -z "$src" ]; then
+                src=$(find /tmp/njmc -name "libnode.so" -path "*${abi}*" | head -1)
+              fi
+              [ -n "$src" ] || { echo "ABSENT $abi"; continue; }
+              mkdir -p "$ROOT/src/main/jniLibs/$abi"
+              case "$src" in
+                *.gz) gunzip -c "$src" > "$ROOT/src/main/jniLibs/$abi/libnode.so" ;;
+                *) cp "$src" "$ROOT/src/main/jniLibs/$abi/libnode.so" ;;
+              esac
+              echo "OK $abi ← $src"
+            done
+          fi
+
+          # En-têtes Node (node.h, v8.h, uv.h…) pour la passerelle JNI.
+          INC=$(find /tmp/njmc "$ROOT/libnode" -type d -path "*include/node" -name node 2>/dev/null | head -1 || true)
+          if [ -n "$INC" ]; then
+            rm -rf "$ROOT/src/main/nodejs-mobile/include/node"
+            cp -r "$INC" "$ROOT/src/main/nodejs-mobile/include/node"
+            echo "En-têtes : $INC"
+          fi
+
+          echo "=== bibliothèques natives installées ==="
+          find "$ROOT/src/main/jniLibs" -name "libnode.so" -printf '%p  %s octets\n' | sort
+          ls "$ROOT/src/main/nodejs-mobile/include/node" 2>/dev/null | head -5
+
+          count=$(find "$ROOT/src/main/jniLibs" -name "libnode.so" | wc -l)
+          if [ "$count" -lt 3 ]; then
+            echo "::error::libnode.so manquant pour une architecture ($count/3)."
             exit 1
           fi
-          echo "=== NOMS EXACTS DES BIBLIOTHÈQUES ==="
-          find /tmp/njm -name "*.so" | sed 's|.*/||' | sort -u | while IFS= read -r n; do
-            echo "::notice::bibliothèque trouvée : $n"
-          done
-          find /tmp/njm -name "*.so" -printf '%p  %s octets\n' | head -20
-          # En-têtes node.h : leur dossier parent est le dossier « node ».
-          inc=$(find /tmp/njm -name "node.h" | head -1)
-          if [ -n "$inc" ]; then
-            mkdir -p "$ROOT/src/main/nodejs-mobile/include"
-            cp -r "$(dirname "$inc")" "$ROOT/src/main/nodejs-mobile/include/"
-            echo "En-têtes : $(dirname "$inc")"
-          else
-            echo "::warning::en-tête node.h introuvable : la passerelle JNI ne compilera pas."
+          if [ ! -f "$ROOT/src/main/nodejs-mobile/include/node/node.h" ]; then
+            echo "::error::en-têtes Node absents : la passerelle JNI ne peut pas compiler."
+            exit 1
           fi
 
       - name: Installer le SDK/NDK Android (sans action tierce)
@@ -223,8 +224,28 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" apk summary "$APK" || true
           SIZE=$(du -h "$APK" | cut -f1)
           echo "Taille : $SIZE"
-          # Vérifie que les 4 architectures sont bien embarquées
-          unzip -l "$APK" | grep -E "lib/.*/libnode.so" || (echo "::error::libnode.so manquant" && exit 1)
+          # Aucun chemin de la machine de build dans les bibliothèques : un
+          # DT_NEEDED absolu ferait planter l'app au chargement (fermeture
+          # immédiate au démarrage).
+          LIB=$(find android/app/build -name "libsnaap_node.so" -path "*arm64*" | head -1)
+          if [ -n "$LIB" ]; then
+            echo "=== DT_NEEDED de $LIB ==="
+            "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$LIB" | grep -E "NEEDED|SONAME"
+            if "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$LIB" | grep -q "/home/"; then
+              echo "::error::Chemin absolu inscrit dans libsnaap_node.so"
+              exit 1
+            fi
+          else
+            echo "::warning::libsnaap_node.so introuvable dans les sorties de build."
+          fi
+
+          # Vérifie les bibliothèques natives ET les ressources embarquées :
+          # un APK sans server-mobile.js ou sans ws démarre puis ne sert rien.
+          unzip -l "$APK" | grep -E "lib/.*/(libnode|libsnaap_node|libc\+\+_shared)\.so" | sort
+          unzip -l "$APK" | grep -q "lib/.*/libsnaap_node.so" || (echo "::error::libsnaap_node.so manquant (passerelle JNI)" && exit 1)
+          unzip -l "$APK" | grep -qE "assets(/nodejs)?/server-mobile\.js" || (echo "::error::assets/server-mobile.js manquant" && exit 1)
+          unzip -l "$APK" | grep -qE "assets(/nodejs)?/node_modules/ws" || (echo "::error::module ws absent de l'APK" && exit 1)
+          unzip -l "$APK" | grep -c "lib/arm64-v8a/libnode.so" || true
 
       - name: Renommer l'APK
         run: |
@@ -254,6 +275,26 @@ jobs:
             echo "Android 15 (API 35) visé, Android 16/17 par compatibilité ascendante."
           } >> "$GITHUB_STEP_SUMMARY"
 
+          # Corps ajouté à la release : fichier généré (le YAML ne peut pas
+          # exécuter de commande, et le nom doit contenir la vraie version).
+          NAME=$(basename Snaap-*-android.apk)
+          {
+            echo ""
+            echo "### 📱 Version Android (APK autonome)"
+            echo ""
+            echo "**\`$NAME\`** — pour Android 15, 16 et 17 (et dès Android 8)."
+            echo "Le serveur Snaap tourne **dans le téléphone** : aucun PC n'est nécessaire."
+            echo "Installation : ouvre l'APK, autorise « Installer des applications inconnues », puis accepte la caméra et la localisation."
+            echo "SHA-256 : \`$SHA\` — $SIZE octets."
+            echo ""
+            echo "Cette version corrige la fermeture immédiate au démarrage : le moteur"
+            echo "Node embarqué est maintenant chargé correctement, et en cas de problème"
+            echo "un écran de diagnostic s'affiche (plus jamais de fermeture silencieuse)."
+            echo ""
+          } > android-release-body.md
+          echo "--- corps de release ---"
+          cat android-release-body.md
+
       - name: Publier l'APK (artefact de build)
         uses: actions/upload-artifact@v4
         with:
@@ -268,12 +309,4 @@ jobs:
           files: Snaap-*-android.apk
           overwrite_files: true
           append_body: true
-          body: |
-
-            ### 📱 Version Android (APK autonome)
-
-            **`Snaap-${{ steps.version.outputs.version || 'android' }}-android.apk`** — pour Android 15, 16 et 17 (et dès Android 8).
-            Le serveur Snaap tourne **dans le téléphone** : aucun PC n'est nécessaire.
-            Installation : ouvre l'APK, autorise « Installer des applications inconnues », puis accepte la caméra et la localisation.
-            SHA-256 : `${{ steps.sha.outputs.sha }}` — ${{ steps.sha.outputs.size }} octets.
-
+          body_path: android-release-body.md

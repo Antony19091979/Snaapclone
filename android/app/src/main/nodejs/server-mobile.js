@@ -13,13 +13,20 @@ const fs = require('fs');
 
 // nodejs-mobile fournit son propre chemin de données par application.
 function dataDirectory() {
-  const base =
-    process.env.SNAAP_DATA_DIR ||
-    process.env.NODEJS_MOBILE_DATA ||
-    path.join(os.tmpdir(), 'snaap-data');
+  let base = process.env.SNAAP_DATA_DIR || process.env.NODEJS_MOBILE_DATA;
+  if (!base) {
+    try {
+      base = path.join(os.tmpdir(), 'snaap-data');
+    } catch (e) {
+      base = path.join(__dirname, 'data');
+    }
+  }
   fs.mkdirSync(base, { recursive: true });
   return base;
 }
+
+// La redirection stdout/stderr de la passerelle native remplit logcat : les
+// erreurs du serveur sont donc visibles dans le rapport de diagnostic.
 
 // Node 12 (nodejs-mobile) n'a pas String.prototype.replaceAll : on s'en tient
 // aux API de 2019 et on journalise tout pour le diagnostic de l'APK.
@@ -54,7 +61,7 @@ function main() {
   const wss = attachRealtime(backend.server, backend);
 
   backend
-    .listen(port, '127.0.0.1')
+    .listen(port, '0.0.0.0')
     .then(function (address) {
       const realPort = address && address.port ? address.port : port;
       console.log('SNAAP_READY ' + realPort);
@@ -63,10 +70,20 @@ function main() {
       }
     })
     .catch(function (error) {
-      console.error('SNAAP_FAILED ' + (error && error.message ? error.message : error));
-      if (process.send) {
-        process.send({ type: 'failed', error: String(error && error.message ? error.message : error) });
-      }
+      var message = error && error.message ? error.message : String(error);
+      console.error('SNAAP_FAILED ' + message);
+      // Port encore tenu par une instance précédente : on réessaie un peu.
+      setTimeout(function () {
+        backend
+          .listen(port, '0.0.0.0')
+          .then(function (address) {
+            var realPort = address && address.port ? address.port : port;
+            console.log('SNAAP_READY ' + realPort);
+          })
+          .catch(function (second) {
+            console.error('SNAAP_FAILED ' + (second && second.message ? second.message : second));
+          });
+      }, 1200);
     });
 
   function stop() {

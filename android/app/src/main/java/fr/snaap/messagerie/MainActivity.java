@@ -52,6 +52,9 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private static final int REQUEST_PERMISSIONS = 41;
+    // La notification du service peut demander l'écran de diagnostic : c'est
+    // le seul moyen d'obtenir un rapport même quand l'application démarre.
+    static final String EXTRA_DIAGNOSTIC = "fr.snaap.messagerie.DIAGNOSTIC";
     private static final String TAG = "Snaap";
     private static final String START_URL = "http://127.0.0.1:" + NodeBridge.serverPort() + "/";
 
@@ -67,6 +70,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        boolean wantDiagnostic = getIntent() != null
+                && getIntent().getBooleanExtra(EXTRA_DIAGNOSTIC, false);
 
         Window window = getWindow();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -87,6 +93,10 @@ public class MainActivity extends Activity {
             configureWebView();
             askPermissions();
             startServer();
+            if (wantDiagnostic) {
+                // Rapport volontaire : l'écran s'affiche par-dessus l'interface.
+                main.postDelayed(() -> showError("Rapport de diagnostic demandé", null), 1200);
+            }
         } catch (Throwable t) {
             showError("Démarrage impossible", t);
         }
@@ -190,6 +200,7 @@ public class MainActivity extends Activity {
             report.append("ABI : ").append(String.join(", ", Build.SUPPORTED_ABIS)).append("\n\n");
             report.append("--- Journal Snaap ---\n");
             report.append(log);
+            report.append("\nAstuce : « Réessayer » relance le serveur sans réinstaller.\n");
             errorText.setText(report);
             errorScreen.setVisibility(View.VISIBLE);
             if (web != null) web.setVisibility(View.GONE);
@@ -247,14 +258,9 @@ public class MainActivity extends Activity {
             return;
         }
         note("chargement de la bibliothèque native : OK");
-        boolean serviceUp = false;
-        try {
-            serviceUp = SnaapServer.start(this);
-        } catch (Throwable t) {
-            note("service d'arrière-plan indisponible : " + t);
-        }
-        note("service d'arrière-plan : " + (serviceUp ? "demandé" : "indisponible"));
 
+        // 1) Node d'abord : c'est lui qui sert l'interface. Si le service de
+        //    premier plan est refusé par la ROM, l'application marche quand même.
         NodeBridge.start(this, new NodeBridge.Listener() {
             @Override
             public void onReady(int port, String ignored) {
@@ -267,6 +273,14 @@ public class MainActivity extends Activity {
                 showError("Le serveur Snaap n'a pas démarré", new RuntimeException(message));
             }
         });
+
+        // 2) Le service d'arrière-plan ensuite, purement optionnel.
+        try {
+            boolean serviceUp = SnaapServer.start(this);
+            note("service d'arrière-plan : " + (serviceUp ? "demandé" : "indisponible"));
+        } catch (Throwable t) {
+            note("service d'arrière-plan indisponible : " + t);
+        }
     }
 
     // On attend réellement que le serveur réponde avant d'afficher l'interface :
@@ -399,6 +413,14 @@ public class MainActivity extends Activity {
         public String log(String message) {
             note("web : " + message);
             return "ok";
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && intent.getBooleanExtra(EXTRA_DIAGNOSTIC, false)) {
+            showError("Rapport de diagnostic demandé", null);
         }
     }
 

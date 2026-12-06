@@ -2,10 +2,10 @@
 // Expose une API JSON + sert l'interface web et les médias.
 'use strict';
 
-const http = require('node:http');
-const fs = require('node:fs');
-const path = require('node:path');
-const crypto = require('node:crypto');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 
 const { Store, uid } = require('./store');
 

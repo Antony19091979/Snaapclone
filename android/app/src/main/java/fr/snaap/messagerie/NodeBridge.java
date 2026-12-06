@@ -32,12 +32,17 @@ final class NodeBridge {
     // diagnostic au lieu de se fermer sans explication.
     static {
         try {
+            // libnode.so d'abord : on isole ainsi l'erreur « bibliothèque
+            // absente / mauvaise architecture » de l'erreur « symbole JNI
+            // manquant », qui demandent des correctifs différents.
+            System.loadLibrary("node");
             System.loadLibrary("snaap_node");
             nativeInit();
             loaded = true;
+            Log.i(TAG, "Bibliothèques natives chargées");
         } catch (Throwable t) {
             loadError = t.getClass().getSimpleName() + " : " + t.getMessage();
-            Log.e(TAG, "Chargement de la passerelle impossible", t);
+            Log.e(TAG, "Chargement natif impossible", t);
         }
     }
 
@@ -175,9 +180,20 @@ final class NodeBridge {
                     throw new IOException("server-mobile.js absent de l'APK");
                 }
                 Log.i(TAG, "Serveur : " + entry.getAbsolutePath());
+
+                // NODE_PATH : sans lui, require('ws') et company échouent.
+                // TMPDIR : os.tmpdir() doit pointer vers un dossier inscriptible.
+                boolean envOk = setEnv(root, context);
+
                 List<String> argv = new ArrayList<>();
                 argv.add("node");
-                argv.add(entry.getAbsolutePath());
+                if (envOk) {
+                    argv.add(entry.getAbsolutePath());
+                } else {
+                    // Repli : les variables sont posées par le script lui-même.
+                    argv.add("-e");
+                    argv.add(PRELUDE);
+                }
                 running = true;
                 lastError = null;
                 final int code = nativeStartNode(argv.toArray(new String[0]));
@@ -202,6 +218,30 @@ final class NodeBridge {
             if (running) listener.onReady(SERVER_PORT, null);
         }, 1500);
     }
+
+    // setenv n'est accessible que par réflexion (API cachée) : on le tente,
+    // et si la ROM l'interdit on pose les mêmes valeurs en arguments « -e ».
+    static boolean setEnv(File root, Context context) {
+        try {
+            java.lang.reflect.Method setenv = android.system.Os.class
+                    .getMethod("setenv", String.class, String.class, boolean.class);
+            setenv.invoke(null, "NODE_PATH", root.getAbsolutePath(), Boolean.TRUE);
+            setenv.invoke(null, "TMPDIR", context.getCacheDir().getAbsolutePath(), Boolean.TRUE);
+            setenv.invoke(null, "SNAAP_DATA_DIR", context.getFilesDir().getAbsolutePath(), Boolean.TRUE);
+            setenv.invoke(null, "PORT", String.valueOf(SERVER_PORT), Boolean.TRUE);
+            Log.i(TAG, "NODE_PATH=" + root.getAbsolutePath());
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "variables d'environnement non posées : " + t);
+            return false;
+        }
+    }
+
+    // Quand setenv est refusé : on fixe les variables DEPUIS Node (même effet).
+    private static final String PRELUDE =
+            "process.env.PORT='4173';"
+            + "process.env.SNAAP_DATA_DIR=process.env.SNAAP_DATA_DIR||__dirname;"
+            + "require('./server-mobile.js');";
 
     interface Listener {
         void onReady(int port, String ignored);

@@ -26,11 +26,11 @@ public class SnaapServer extends Service {
         super.onCreate();
         try {
             createChannel(this);
-            startForeground(NOTIFICATION_ID, buildNotification(this, "Snaap est actif — tes snaps s'effacent même app fermée."));
+            startForeground(NOTIFICATION_ID, buildNotification(this, "Snaap est actif."));
         } catch (Throwable t) {
-            // ANDROID 14+ : un service de premier plan mal déclaré lève une
-            // SecurityException. On ne garde JAMAIS le service dans ce cas :
-            // sans premier plan, Android le tuerait de toute façon.
+            // Android 14+ peut refuser le premier plan (type de service non
+            // autorisé). On arrête le service, mais l'application continue :
+            // c'est MainActivity qui garde Node en vie tant qu'elle tourne.
             android.util.Log.w("SnaapServer", "premier plan indisponible : " + t);
             stopSelf();
         }
@@ -38,34 +38,19 @@ public class SnaapServer extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // Le serveur est démarré par MainActivity ; ce service ne fait que
-        // maintenir le processus vivant. S'il n'est pas au premier plan, il
-        // s'arrête de lui-même sans faire tomber l'application.
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                // Android 14+ exige que le type de service soit autorisé.
-                int type = getForegroundServiceType(this);
-                if (type == 0) {
-                    stopSelf();
-                    return START_NOT_STICKY;
-                }
-            }
-            NodeBridge.start(this, new NodeBridge.Listener() {
-                @Override
-                public void onReady(int port, String ignored) {
-                    // rien à faire : la WebView se connecte au port
-                }
-
-                @Override
-                public void onError(String message) {
-                    android.util.Log.e("SnaapServer", message);
-                }
-            });
-        } catch (Throwable t) {
-            android.util.Log.e("SnaapServer", "démarrage impossible : " + t);
-            stopSelf();
-        }
+        // Ce service ne fait qu'une chose : maintenir le processus vivant
+        // pendant que le serveur Node tourne. Il ne démarre JAMAIS Node : c'est
+        // MainActivity qui s'en charge, une seule fois, sur son propre thread.
+        // (Deux appels concurrents à node::Start feraient planter le processus.)
+        serviceUp = true;
         return START_STICKY;
+    }
+
+    private static volatile boolean serviceUp = false;
+
+    /** Vrai si le service a démarré au moins une fois (diagnostic). */
+    static boolean isRunning() {
+        return serviceUp;
     }
 
     @Override
@@ -94,10 +79,11 @@ public class SnaapServer extends Service {
     }
 
     static Notification buildNotification(Context context, String text) {
+        // Toucher la notification ouvre le rapport de diagnostic.
         Intent intent = new Intent(context, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        intent.putExtra(MainActivity.EXTRA_DIAGNOSTIC, true);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         PendingIntent pending = PendingIntent.getActivity(context, 0, intent, flags);
 
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O

@@ -2,9 +2,9 @@
 // Aucune base de données externe : tout reste sur la machine de l'utilisateur.
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
-const crypto = require('node:crypto');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 
 const COLLECTIONS = ['users', 'sessions', 'friendships', 'snaps', 'messages', 'stories', 'media', 'locations', 'receipts'];
 

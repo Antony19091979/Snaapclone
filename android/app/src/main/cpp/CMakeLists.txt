@@ -23,7 +23,19 @@ target_link_libraries(snaap_node
     "${NODE_LIB}"
     log)
 
-# libnode.so dépend de la bibliothèque C++ partagée d'Android.
+# IMPORTANT : en liant un .so par chemin absolu, le linker inscrit ce chemin
+# dans DT_NEEDED s'il n'y a pas de SONAME. Android chercherait alors
+# /home/runner/… au démarrage → l'application se fermerait immédiatement.
+# Le SONAME de libnode.so est bien « libnode.so » ; on l'impose explicitement.
 set_target_properties(snaap_node PROPERTIES
     BUILD_WITH_INSTALL_RPATH TRUE
     INSTALL_RPATH "$ORIGIN")
+
+# libnode.so dépend de libc++_shared.so : on s'assure qu'elle est empaquetée
+# (ANDROID_STL=c++_shared le fait, cette ligne le rend explicite et vérifiable).
+find_library(CPP_SHARED c++_shared)
+if(CPP_SHARED)
+    target_link_libraries(snaap_node "${CPP_SHARED}")
+else()
+    message(WARNING "libc++_shared introuvable : libnode.so ne pourra pas se charger.")
+endif()

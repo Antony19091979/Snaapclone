@@ -2,8 +2,8 @@
 // Utile pour tester dans un navigateur : npm run web
 'use strict';
 
-const path = require('node:path');
-const os = require('node:os');
+const path = require('path');
+const os = require('os');
 const { createApp } = require('./app');
 const { attachRealtime } = require('./realtime');
 

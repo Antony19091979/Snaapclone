@@ -1,7 +1,10 @@
 // server/realtime.js — Branche les WebSockets de notification sur le serveur HTTP
 'use strict';
 
-const { WebSocketServer } = require('ws');
+// ws 8 expose WebSocketServer ; ws 7 (embarqué dans l'APK pour rester
+// compatible avec le Node 12 de nodejs-mobile) n'expose que Server.
+const wsModule = require('ws');
+const WebSocketServer = wsModule.WebSocketServer || wsModule.Server;
 
 function attachRealtime(server, backend) {
   const wss = new WebSocketServer({ noServer: true });
