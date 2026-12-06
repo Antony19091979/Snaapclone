@@ -1,0 +1,145 @@
+name: Construire Snaap pour Windows 11
+
+on:
+  # Lancement manuel depuis l'onglet « Actions » de GitHub
+  workflow_dispatch:
+  # Publication automatique lors de la création d'une étiquette v…
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Installateur Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Lancer les tests automatiques
+        run: npm test
+
+      - name: Construire l'installateur et la version portable
+        run: |
+          set -o pipefail
+          npx electron-builder --win --x64 --publish never 2>&1 | tee build.log
+
+      - name: Signaler une erreur de build (annotation)
+        if: failure()
+        run: |
+          echo "::group::Extrait du journal de build"
+          tail -n 60 build.log || true
+          echo "::endgroup::"
+          grep -n -i -m 8 -E "error|failed|ERESOLVE|ENOENT|cannot|⨯" build.log | while IFS= read -r line; do
+            echo "::error::${line//$'\n'/ }"
+          done
+
+      - name: Publier les fichiers téléchargeables
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snaap-Windows-11
+          path: |
+            release/*.exe
+            release/*.yml
+            build.log
+          if-no-files-found: warn
+
+      - name: Déterminer la version
+        id: version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="v$(node -p "require('./package.json').version")"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Calculer les empreintes SHA-256 des binaires
+        id: hashes
+        shell: pwsh
+        run: |
+          $lines = @()
+          Get-ChildItem release/*.exe | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            $size = $_.Length
+            $lines += "| ``$($_.Name)`` | $size o | ``$($h.Substring(0,8))…$($h.Substring($h.Length-6))`` |"
+            Write-Host "$($_.Name)  $size  $h"
+          }
+          $table = ($lines -join "`n")
+          # GITHUB_OUTPUT multiligne
+          "table<<EOF`n$table`nEOF" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Publier une version téléchargeable
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Snaap ${{ steps.version.outputs.version }} — Windows 11
+          body: |
+            ## Snaap ${{ steps.version.outputs.version }} — la messagerie éphémère, en français 🇫🇷
+
+            ### Quelle version télécharger ?
+            | Fichier | Pour qui ? |
+            |---|---|
+            | **Snaap-Setup-${{ steps.version.outputs.version }}.exe** | Installation classique : raccourci sur le bureau et dans le menu Démarrer, désinstallation propre. |
+            | **Snaap-Portable-${{ steps.version.outputs.version }}.exe** | Aucune installation. Un seul fichier à lancer. |
+
+            ### Empreintes SHA-256 (vérifie ton téléchargement)
+
+            | Fichier | Taille | SHA-256 |
+            | --- | --- | --- |
+            ${{ steps.hashes.outputs.table }}
+
+            ```powershell
+            Get-FileHash .\Snaap-Portable-${{ steps.version.outputs.version }}.exe -Algorithm SHA256
+            ```
+
+            ### Fonctionnalités
+            - 📸 **Snaps** : photo, légende, durée d'affichage — ils s'effacent après lecture
+            - 🪄 **Studio IA** : images, GIF animés et vidéos générés sur l'appareil, gratuit et hors ligne
+            - ✨ **Stories** : publiées pour tes amis, visibles 24 h
+            - 💬 **Discussions** : messages qui disparaissent après 24 h, indicateur « écrit… »
+            - 👥 **Amis** : recherche par pseudo ou par code ami, demandes à accepter
+            - 🤖 **Caméra** : aperçu webcam affiché en direct, minuteur, import d'image, flash, diagnostic intégré
+            - 🎭 **18 effets** : filtres, couronne et chapeau 3D, visière AR, vision thermique et portrait flou (IA)
+            - 🪟 **Mode Duo** : deux comptes côte à côte dans la même fenêtre, séparateur déplaçable
+            - 🔒 **100 % local** : tout reste sur ton ordinateur, aucun serveur externe
+
+            ### Nouveautés de la 1.5.0 — des snaps vraiment éphémères
+
+            - ⏳ **Destruction garantie côté serveur** — le délai d'affichage est armé par le serveur à l'ouverture.
+              Fermer l'app, couper le réseau ou éteindre le PC pendant la lecture n'y change rien :
+              à l'échéance, le snap **et son fichier média** sont supprimés par le serveur.
+            - 👀 **Tableau de reçus de lecture en direct** — une carte dans *Discussions* liste **tous** tes snaps envoyés
+              (« Pas encore ouvert » → « Tout lu »), mise à jour instantanément quand ton ami ouvre, avec notification.
+            - 🪄 **Studio IA plus fidèle** — détection des **relations entre objets** (« un chat **sur** des montagnes »,
+              « un château **derrière** des arbres ») avec placement exact, bouton **« Améliorer mon prompt »** et **« Annuler »**.
+            - 🗺️ **Carte** — la recherche de ville **zoome vraiment** sur la ville, le plan se redimensionne correctement.
+            - 📍 **Localisation en temps réel corrigée** — suivi GPS continu, tes amis voient ton marqueur bouger **sans recharger**.
+            - 🎯 **AR mieux alignée** — les accessoires se posent au centre exact du visage détecté.
+            - Reprises des versions précédentes : Studio IA 100 % local, 18 effets 3D/AR/IA, Bitmoji maison, Mode Duo.
+
+            > Windows 11 peut afficher un avertissement SmartScreen car l'application n'est pas signée par un certificat payant.
+            > Clique sur **Informations complémentaires → Exécuter quand même**.
+          draft: false
+          prerelease: false
+          overwrite_files: true
+          files: release/*.exe

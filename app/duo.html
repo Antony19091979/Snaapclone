@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Snaap — Mode double compte</title>
+  <link rel="stylesheet" href="css/duo.css" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <header class="duo-bar">
+    <div class="duo-brand">
+      <img src="img/logo.png" alt="" width="30" height="30" />
+      <span>Snaap <b>Duo</b></span>
+    </div>
+
+    <p class="duo-hint">Deux comptes côte à côte : joue le rôle de chacun pour tester les snaps en direct.</p>
+
+    <div class="duo-actions">
+      <button class="duo-btn" id="btn-swap" title="Échanger les deux panneaux (Alt+É)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3.2-3.2M20 16H7l3.2 3.2"/></svg><span>Échanger</span></button>
+      <button class="duo-btn" id="btn-even" title="Panneaux de même largeur (Alt+=)"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="1.6"/><rect x="13" y="5" width="8" height="14" rx="1.6"/></svg><span>50/50</span></button>
+      <button class="duo-btn" id="btn-full" title="Plein écran (Alt+Entrée)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Plein écran</span></button>
+      <a class="duo-btn ghost" href="./" title="Revenir à la fenêtre simple">Fenêtre simple</a>
+    </div>
+  </header>
+
+  <main class="duo-stage" id="duo-stage">
+    <section class="duo-pane" data-pane="gauche" aria-label="Compte de gauche">
+      <div class="pane-tag" id="tag-gauche"><span class="dot dot-a"></span> Compte A</div>
+      <iframe src="./?panneau=gauche" title="Snaap — compte de gauche" allow="camera; microphone; autoplay; fullscreen"></iframe>
+      <button class="pane-reload" data-reload="gauche" title="Recharger ce panneau"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg></button>
+    </section>
+
+    <div class="duo-divider" id="duo-divider" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Ajuster la largeur des panneaux">
+      <span class="divider-grip"></span>
+    </div>
+
+    <section class="duo-pane" data-pane="droite" aria-label="Compte de droite">
+      <div class="pane-tag" id="tag-droite"><span class="dot dot-b"></span> Compte B</div>
+      <iframe src="./?panneau=droite" title="Snaap — compte de droite" allow="camera; microphone; autoplay; fullscreen"></iframe>
+      <button class="pane-reload" data-reload="droite" title="Recharger ce panneau"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg></button>
+    </section>
+  </main>
+
+  <footer class="duo-foot">
+    <span id="duo-status">Les deux panneaux sont indépendants : le compte de gauche reste connecté même si tu changes de compte à droite.</span>
+  </footer>
+
+  <script src="js/duo.js"></script>
+</body>
+</html>

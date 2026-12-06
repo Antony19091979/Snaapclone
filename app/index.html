@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob: mediastream:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; connect-src 'self' ws: http: https://cdn.jsdelivr.net https://storage.googleapis.com;" />
+  <title>Snaap — Messagerie éphémère</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <!-- ================= ICÔNES (sprite SVG) ================= -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="ico-camera" viewBox="0 0 24 24">
+        <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2c.5 0 1-.24 1.3-.66l.7-.94A2 2 0 0 1 11.3 3.5h1.4a2 2 0 0 1 1.6.9l.7.94c.3.42.8.66 1.3.66h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-8Z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <circle cx="12" cy="12.4" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      </symbol>
+      <symbol id="ico-chat" viewBox="0 0 24 24">
+        <path d="M21 11.6c0 4.2-3.9 7.6-8.8 7.6-1 0-2-.1-2.9-.4L4 21l1.3-4.1C3.9 15.5 3 13.7 3 11.6 3 7.4 6.9 4 11.8 4S21 7.4 21 11.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <circle cx="8.4" cy="11.6" r="1.1" fill="currentColor"/>
+        <circle cx="12" cy="11.6" r="1.1" fill="currentColor"/>
+        <circle cx="15.6" cy="11.6" r="1.1" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-stories" viewBox="0 0 24 24">
+        <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M18.5 14.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-people" viewBox="0 0 24 24">
+        <circle cx="9" cy="8.6" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M2.8 19.2c.6-3.1 3.1-5 6.2-5s5.6 1.9 6.2 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="17.4" cy="9.6" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".75"/>
+        <path d="M16.2 14.6c2.5.3 4.4 1.9 5 4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".75"/>
+      </symbol>
+      <symbol id="ico-gear" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M12 2.8l1.3 2.4 2.7-.5.5 2.7 2.4 1.3-1.3 2.4 1.3 2.4-2.4 1.3-.5 2.7-2.7-.5L12 21.2l-1.3-2.4-2.7.5-.5-2.7-2.4-1.3L6.4 12 5.1 9.6l2.4-1.3.5-2.7 2.7.5L12 2.8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" opacity=".85"/>
+      </symbol>
+      <symbol id="ico-map" viewBox="0 0 24 24">
+        <path d="M9 4.2 3.5 6.4v14L9 18.2l6 2.2 5.5-2.2v-14L15 6.4 9 4.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M9 4.2v14M15 6.4v14" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      </symbol>
+      <symbol id="ico-pin" viewBox="0 0 24 24">
+        <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      </symbol>
+      <symbol id="ico-spark" viewBox="0 0 24 24">
+        <path d="M12 2.6l2.2 6.1 6.2 2.2-6.2 2.2L12 19.2l-2.2-6.1L3.6 10.9l6.2-2.2L12 2.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M19 16.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4Z" fill="currentColor" opacity=".8"/>
+      </symbol>
+      <symbol id="ico-download" viewBox="0 0 24 24">
+        <path d="M12 4v11m0 0l-4.2-4.2M12 15l4.2-4.2M4.5 19.5h15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-dice" viewBox="0 0 24 24">
+        <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <circle cx="8.4" cy="8.4" r="1.35" fill="currentColor"/>
+        <circle cx="15.6" cy="8.4" r="1.35" fill="currentColor"/>
+        <circle cx="12" cy="12" r="1.35" fill="currentColor"/>
+        <circle cx="8.4" cy="15.6" r="1.35" fill="currentColor"/>
+        <circle cx="15.6" cy="15.6" r="1.35" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-send" viewBox="0 0 24 24">
+        <path d="M4 11.7 20 4.6l-4.1 15-3.6-5.6L4 11.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M12.3 14l4.6-6.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-close" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-left" viewBox="0 0 24 24">
+        <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-right" viewBox="0 0 24 24">
+        <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-eye" viewBox="0 0 24 24">
+        <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      </symbol>
+      <symbol id="ico-timer" viewBox="0 0 24 24">
+        <circle cx="12" cy="13.4" r="7.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M12 9.6v4l2.4 1.6M9.4 2.8h5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-bolt" viewBox="0 0 24 24">
+        <path d="M13.2 2.5 5.5 13.6h5.1l-1.3 7.9 8.2-11.4h-5.2l.9-7.6Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-palette" viewBox="0 0 24 24">
+        <path d="M12 3.2c-5 0-9 3.7-9 8.5 0 4.5 3.4 7.6 7.4 7.6 1.8 0 2.6-1 2.6-2.2 0-1-.7-1.6-.7-2.5 0-1 .8-1.8 2-1.8h2c3 0 4.7-1.9 4.7-4.4 0-3.1-3.2-5.2-9-5.2Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <circle cx="7.6" cy="10" r="1.4" fill="currentColor"/>
+        <circle cx="11" cy="7.4" r="1.4" fill="currentColor"/>
+        <circle cx="15.2" cy="8.2" r="1.4" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-folder" viewBox="0 0 24 24">
+        <path d="M3.5 7.2A2.2 2.2 0 0 1 5.7 5h3.6l2 2.2h7A2.2 2.2 0 0 1 20.5 9.4v7.2a2.2 2.2 0 0 1-2.2 2.2H5.7a2.2 2.2 0 0 1-2.2-2.2V7.2Z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      </symbol>
+      <symbol id="ico-flip" viewBox="0 0 24 24">
+        <path d="M4.5 9a7.8 7.8 0 0 1 13-2.2M19.5 15a7.8 7.8 0 0 1-13 2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M17.8 3.2v3.8h-3.8M6.2 20.8v-3.8h3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ico-user-minus" viewBox="0 0 24 24">
+        <circle cx="10" cy="8.4" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M3.4 19.6c.7-3.4 3.4-5.4 6.6-5.4 1.7 0 3.2.5 4.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M15.4 17.6h5.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-smile" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <circle cx="8.8" cy="10" r="1.15" fill="currentColor"/>
+        <circle cx="15.2" cy="10" r="1.15" fill="currentColor"/>
+        <path d="M8.2 14.2c1 1.4 2.3 2.1 3.8 2.1s2.8-.7 3.8-2.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-lock" viewBox="0 0 24 24">
+        <rect x="4.8" y="10.2" width="14.4" height="9.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M8.4 10.2V8a3.6 3.6 0 0 1 7.2 0v2.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="12" cy="15" r="1.3" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-replay" viewBox="0 0 24 24">
+        <path d="M4.4 12a7.7 7.7 0 1 1 2.3 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M3.6 6.4v5.2h5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- ============ ÉCRAN DE CONNEXION ============ -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-bg" aria-hidden="true">
+      <span class="blob blob-1"></span>
+      <span class="blob blob-2"></span>
+      <span class="blob blob-3"></span>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img class="brand-logo" src="img/logo.png" alt="" width="58" height="58" />
+        <div>
+          <h1>Snaap<span class="dot">.</span></h1>
+          <p class="tagline">Tes souvenirs disparaissent, pas tes amis.</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button class="auth-tab is-active" id="tab-login" role="tab" aria-selected="true" data-mode="login">Se connecter</button>
+        <button class="auth-tab" id="tab-register" role="tab" aria-selected="false" data-mode="register">Créer un compte</button>
+      </div>
+
+      <form id="auth-form" autocomplete="on" novalidate>
+        <div class="field" id="field-pseudo" hidden>
+          <label for="auth-pseudo">Ton prénom (facultatif)</label>
+          <input id="auth-pseudo" name="pseudo" type="text" maxlength="32" placeholder="Ex. : Camille" />
+        </div>
+        <div class="field">
+          <label for="auth-username">Nom d'utilisateur</label>
+          <div class="input-prefix">
+            <span>@</span>
+            <input id="auth-username" name="username" type="text" autocomplete="username"
+                   minlength="3" maxlength="20" placeholder="camille" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="auth-password">Mot de passe</label>
+          <div class="input-suffix">
+            <input id="auth-password" name="password" type="password"
+                   autocomplete="current-password" minlength="4" placeholder="Au moins 4 caractères" required />
+            <button type="button" class="ghost-btn" id="toggle-password" aria-label="Afficher le mot de passe">
+              <svg class="ico" width="18" height="18"><use href="#ico-eye"/></svg>
+            </button>
+          </div>
+        </div>
+        <p class="auth-error" id="auth-error" role="alert" aria-live="polite"></p>
+        <button class="btn btn-primary btn-block" id="auth-submit" type="submit">Se connecter</button>
+      </form>
+
+      <p class="auth-note">
+        <svg class="ico" width="14" height="14" aria-hidden="true"><use href="#ico-lock"/></svg>
+        100 % local : ton compte et tes snaps restent sur cet ordinateur.
+      </p>
+    </div>
+
+    <button type="button" class="auth-studio-link" id="auth-studio-open">
+      <svg class="ico" width="16" height="16" aria-hidden="true"><use href="#ico-spark"/></svg>
+      Essayer le Studio IA sans compte
+    </button>
+
+    <p class="auth-legal">
+      <a class="auth-duo" href="duo.html">Tester à deux comptes sur le même écran</a>
+      <br />
+      Snaap <span class="sep">·</span> Windows 11 <span class="sep">·</span> <span id="auth-version"></span>
+    </p>
+  </div>
+
+  <!-- Bandeau affiché seulement dans un aperçu intégré : la caméra y est bloquée -->
+  <div class="frame-warning" id="frame-warning" hidden role="status">
+    <svg class="ico" width="16" height="16" aria-hidden="true"><use href="#ico-bolt"/></svg>
+    <span><strong>Caméra bloquée dans cet aperçu.</strong> Ouvre Snaap dans un onglet à part pour l'activer.</span>
+    <button type="button" class="frame-warning-btn" id="frame-warning-open">Ouvrir dans un onglet</button>
+    <button type="button" class="frame-warning-close" id="frame-warning-close" aria-label="Masquer">×</button>
+    <code class="frame-warning-url" id="frame-warning-url" hidden></code>
+  </div>
+
+  <!-- ============ APPLICATION ============ -->
+  <div id="app" class="app" hidden>
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <button class="me-avatar" id="me-avatar" title="Mon profil">😎</button>
+        <div class="me-meta">
+          <strong id="me-displayname">…</strong>
+          <span id="me-username">@…</span>
+        </div>
+        <button class="icon-btn" id="btn-settings" title="Paramètres" aria-label="Paramètres">
+          <svg class="ico" width="19" height="19"><use href="#ico-gear"/></svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Sections">
+        <button class="nav-item is-active" data-view="camera">
+          <svg class="ico nav-ico" width="21" height="21"><use href="#ico-camera"/></svg>
+          <span>Appareil photo</span>
+        </button>
+        <button class="nav-item" data-view="map">
+          <svg class="ico nav-ico" width="21" height="21"><use href="#ico-map"/></svg>
+          <span>Carte</span>
+        </button>
+        <button class="nav-item nav-ia" data-view="studio">
+          <svg class="ico nav-ico" width="21" height="21"><use href="#ico-spark"/></svg>
+          <span>Studio IA</span>
+        </button>
+        <button class="nav-item" data-view="chats">
+          <svg class="ico nav-ico" width="21" height="21"><use href="#ico-chat"/></svg>
+          <span>Discussions</span>
+          <span class="badge" id="badge-unread" hidden>0</span>
+        </button>
+        <button class="nav-item" data-view="stories">
+          <svg class="ico nav-ico" width="21" height="21"><use href="#ico-stories"/></svg>
+          <span>Stories</span>
+        </button>
+        <button class="nav-item" data-view="friends">
+          <svg class="ico nav-ico" width="21" height="21"><use href="#ico-people"/></svg>
+          <span>Amis</span>
+          <span class="badge" id="badge-requests" hidden>0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-friends" id="sidebar-friends" aria-label="Mes amis"></div>
+
+      <a class="duo-link" id="duo-link" href="duo.html" title="Ouvrir le mode double compte (deux sessions côte à côte)">
+        <span class="duo-link-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/></svg></span>
+        <span class="duo-link-txt">Mode Duo</span>
+      </a>
+
+      <div class="sidebar-foot">
+        <span class="status-dot" id="conn-dot" title="Connexion"></span>
+        <span id="conn-label">Connecté</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- Vue : Appareil photo -->
+      <section class="view view-camera is-active" id="view-camera" aria-label="Appareil photo">
+        <div class="camera-stage" id="camera-stage">
+          <div class="camera-empty" id="camera-empty">
+            <img class="hero-logo" src="img/logo.png" alt="" width="104" height="104" />
+            <h2>Capture l'instant</h2>
+            <p>Prends une photo avec ta webcam, importe une image, ou dessine. Puis envoie-la à tes amis — elle s'effacera après lecture.</p>
+            <div class="camera-actions">
+              <button class="btn btn-primary" id="btn-camera-start">Activer la webcam</button>
+              <label class="btn btn-soft">
+                <svg class="ico" width="17" height="17"><use href="#ico-folder"/></svg>
+                Importer une image
+                <input type="file" id="file-input" accept="image/*" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="camera-preview is-live" id="camera-preview" hidden>
+            <video id="camera-live" playsinline autoplay muted hidden></video>
+            <canvas id="camera-canvas" class="camera-canvas" width="720" height="960" aria-label="Aperçu de la caméra avec effet"></canvas>
+            <img id="camera-photo" alt="Aperçu de ta photo" hidden />
+            <div class="countdown" id="countdown" hidden>3</div>
+            <div class="cam-badge" id="cam-provider" hidden>Moteur AR local</div>
+          </div>
+
+          <div class="camera-toolbar" id="camera-toolbar" hidden>
+            <button class="round-btn" id="btn-switch" title="Changer de caméra">
+              <svg class="ico" width="20" height="20"><use href="#ico-flip"/></svg>
+            </button>
+            <button class="round-btn" id="btn-effects" title="Filtres, 3D, réalité augmentée et IA">
+              <svg class="ico" width="20" height="20"><use href="#ico-stories"/></svg>
+            </button>
+            <button class="shutter" id="btn-shutter" title="Prendre la photo" aria-label="Prendre la photo"></button>
+            <button class="round-btn" id="btn-cam-settings" title="Réglages de la caméra">
+              <svg class="ico" width="20" height="20"><use href="#ico-gear"/></svg>
+            </button>
+            <label class="round-btn" title="Importer une image">
+              <svg class="ico" width="20" height="20"><use href="#ico-folder"/></svg>
+              <input type="file" id="file-input-2" accept="image/*" hidden />
+            </label>
+          </div>
+          <div class="camera-topbar" id="camera-topbar">
+            <button class="pill" id="btn-timer" title="Minuteur">
+              <svg class="ico" width="15" height="15"><use href="#ico-timer"/></svg>
+              <span id="timer-label">Off</span>
+            </button>
+            <button class="pill" id="btn-filter" title="Filtre suivant">
+              <svg class="ico" width="15" height="15"><use href="#ico-palette"/></svg>
+              <span id="filter-label">Aucun</span>
+            </button>
+            <button class="pill" id="btn-flash" title="Flash">
+              <svg class="ico" width="15" height="15"><use href="#ico-bolt"/></svg>
+              <span>Flash</span>
+            </button>
+            <button class="pill" id="btn-ar-toggle" title="Activer ou couper la réalité augmentée">
+              <span class="pill-dot"></span>
+              <span id="ar-label">AR active</span>
+            </button>
+          </div>
+
+          <!-- Carrousel d'effets -->
+          <div class="fx-panel" id="fx-panel" hidden>
+            <header class="fx-head">
+              <strong>Effets</strong>
+              <span class="fx-sub">Filtres • 3D • réalité augmentée • IA locale</span>
+              <button class="icon-btn light" id="fx-close" aria-label="Fermer les effets">
+                <svg class="ico" width="16" height="16"><use href="#ico-close"/></svg>
+              </button>
+            </header>
+            <div class="fx-list" id="fx-list"></div>
+            <footer class="fx-foot">
+              <span id="fx-status">Moteur AR maison — gratuit, 100 % hors ligne.</span>
+              <button class="btn btn-soft btn-sm" id="fx-advanced">IA avancée (visage précis)</button>
+            </footer>
+          </div>
+        </div>
+
+        <div class="camera-caption" id="camera-caption" hidden>
+          <input type="text" id="caption-input" maxlength="120" placeholder="Ajoute une légende…" />
+          <div class="caption-actions">
+            <button class="btn btn-soft" id="btn-retake">Reprendre</button>
+            <button class="btn btn-primary" id="btn-send-snap">
+              <svg class="ico" width="16" height="16"><use href="#ico-send"/></svg>
+              Envoyer
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vue : Carte des amis (localisation partagée, façon Snap Map) -->
+      <section class="view view-map" id="view-map" aria-label="Carte des amis">
+        <div class="map-stage" id="map-stage">
+          <canvas id="map-canvas" class="map-canvas" aria-label="Carte du monde avec la position de tes amis"></canvas>
+
+          <header class="map-top">
+            <div class="map-search">
+              <svg class="ico" width="16" height="16" aria-hidden="true"><use href="#ico-pin"/></svg>
+              <input type="text" id="map-place" list="map-place-list" placeholder="Chercher une ville : Paris, Lille, Tokyo…" autocomplete="off" />
+              <datalist id="map-place-list"></datalist>
+            </div>
+            <div class="map-actions">
+              <button class="map-btn" id="map-locate" title="Utiliser ma position actuelle">
+                <svg class="ico" width="17" height="17" aria-hidden="true"><use href="#ico-pin"/></svg>
+                <span>Ma position</span>
+              </button>
+              <button class="map-btn" id="map-share" title="Partager ma position avec mes amis">
+                <span class="map-dot"></span>
+                <span id="map-share-label">Partager</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="map-zoom">
+            <button class="map-zoom-btn" id="map-zoom-in" aria-label="Zoomer">+</button>
+            <button class="map-zoom-btn" id="map-zoom-out" aria-label="Dézoomer">−</button>
+          </div>
+
+          <div class="map-hint" id="map-hint">Clique sur la carte pour placer ta position.</div>
+
+          <div class="map-card" id="map-card" hidden>
+            <button class="map-card-close" id="map-card-close" aria-label="Fermer">×</button>
+            <div class="map-card-avatar" id="map-card-avatar"></div>
+            <div class="map-card-meta">
+              <strong id="map-card-name">—</strong>
+              <span id="map-card-place">—</span>
+              <small id="map-card-time">—</small>
+            </div>
+            <div class="map-card-actions">
+              <button class="btn btn-soft btn-sm" id="map-card-chat">Discuter</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="map-side">
+          <section class="map-panel">
+            <header class="map-panel-head">
+              <h3>Mon partage</h3>
+              <span class="map-state" id="map-state">Désactivé</span>
+            </header>
+            <div class="map-me" id="map-me">
+              <div class="map-me-avatar" id="map-me-avatar"></div>
+              <div class="map-me-meta">
+                <strong id="map-me-place">Position non partagée</strong>
+                <small id="map-me-sub">Tes amis ne voient pas où tu es.</small>
+              </div>
+            </div>
+            <label class="map-switch">
+              <input type="checkbox" id="map-live" checked />
+              <span>Suivi en direct <small>— ma position se met à jour toute seule</small></span>
+            </label>
+            <label class="map-switch">
+              <input type="checkbox" id="map-ghost" />
+              <span>Mode fantôme (invisible)</span>
+            </label>
+            <p class="map-gps" id="map-gps" hidden></p>
+            <div class="map-duration">
+              <label for="map-hours">Durée du partage</label>
+              <select id="map-hours">
+                <option value="1">1 heure</option>
+                <option value="4">4 heures</option>
+                <option value="8" selected>8 heures</option>
+                <option value="24">24 heures</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-block" id="map-share-toggle">Partager ma position</button>
+            <button class="btn btn-ghost btn-block btn-sm" id="map-stop">Arrêter le partage</button>
+          </section>
+
+          <section class="map-panel">
+            <header class="map-panel-head">
+              <h3>Amis sur la carte</h3>
+              <span class="map-count" id="map-count">0</span>
+            </header>
+            <div class="map-friends" id="map-friends">
+              <p class="map-empty">Aucun ami ne partage sa position pour l'instant.</p>
+            </div>
+          </section>
+
+          <section class="map-panel map-legend">
+            <h3>Comment ça marche</h3>
+            <ul>
+              <li>Ta position n'est <strong>jamais</strong> envoyée si tu ne partages pas.</li>
+              <li>Seuls tes <strong>amis</strong> voient ton Bitmoji sur la carte.</li>
+              <li>Le partage <strong>expire tout seul</strong> après la durée choisie.</li>
+              <li>Le <strong>mode fantôme</strong> te rend invisible instantanément.</li>
+            </ul>
+          </section>
+        </aside>
+      </section>
+
+      <!-- Vue : Studio IA génératif (gratuit, 100 % local) -->
+      <section class="view view-studio" id="view-studio" aria-label="Studio IA génératif">
+        <header class="studio-head">
+          <div>
+            <h2>Studio IA <span class="studio-tag">beta</span></h2>
+            <p>Images, vidéos et GIF générés sur ton appareil — gratuit, sans compte, sans réseau.</p>
+          </div>
+          <div class="studio-head-actions">
+            <span class="studio-chip"><span class="studio-dot"></span>Moteur local</span>
+            <span class="studio-chip" id="studio-fps">— i/s</span>
+          </div>
+        </header>
+
+        <div class="studio-body">
+          <div class="studio-preview-col">
+            <div class="studio-stage" id="studio-stage">
+              <canvas id="studio-canvas" class="studio-canvas" width="720" height="720" aria-label="Aperçu généré en direct"></canvas>
+              <img id="studio-still" alt="Image générée" hidden />
+              <div class="studio-loading" id="studio-loading" hidden>
+                <span class="spinner"></span>
+                <strong id="studio-loading-text">Création en cours…</strong>
+                <small>100 % sur ton appareil</small>
+              </div>
+              <div class="studio-badge" id="studio-badge">Aperçu en direct</div>
+            </div>
+
+            <div class="studio-controls">
+              <div class="studio-prompt-row">
+                <input type="text" id="studio-prompt" maxlength="180" placeholder="Décris ton idée… ex. « nébuleuse violette et dorée »" />
+                <button class="btn btn-soft btn-sm" id="studio-dice" title="Idée aléatoire">
+                  <svg class="ico" width="16" height="16"><use href="#ico-dice"/></svg>
+                </button>
+                <button class="btn btn-primary btn-sm" id="studio-generate">
+                  <svg class="ico" width="16" height="16"><use href="#ico-spark"/></svg>
+                  <span>Générer</span>
+                </button>
+              </div>
+              <div class="studio-suggest" id="studio-suggest"></div>
+              <div class="studio-prompt-tools">
+                <button class="btn btn-ghost btn-sm" id="studio-improve" title="Compléter le prompt avec ce que le moteur sait dessiner">
+                  <svg class="ico" width="15" height="15"><use href="#ico-spark"/></svg>
+                  <span>Améliorer mon prompt</span>
+                </button>
+                <button class="btn btn-ghost btn-sm studio-undo" id="studio-undo" hidden title="Revenir au prompt précédent">
+                  <svg class="ico" width="15" height="15"><use href="#ico-replay"/></svg>
+                  <span>Annuler</span>
+                </button>
+                <span class="studio-prompt-hint" id="studio-prompt-hint"></span>
+              </div>
+              <div class="studio-detected" id="studio-detected" hidden></div>
+
+              <div class="studio-options">
+                <div class="studio-field">
+                  <label for="studio-format">Format</label>
+                  <select id="studio-format">
+                    <option value="square">Carré 1:1</option>
+                    <option value="portrait">Portrait 3:4</option>
+                    <option value="story">Story 9:16</option>
+                    <option value="landscape">Paysage 16:9</option>
+                  </select>
+                </div>
+                <div class="studio-field">
+                  <label for="studio-style">Style</label>
+                  <select id="studio-style">
+                    <option value="auto">Automatique</option>
+                    <option value="nebuleuse">Nébuleuse</option>
+                    <option value="ocean">Océan</option>
+                    <option value="foret">Forêt</option>
+                    <option value="neon">Ville néon</option>
+                    <option value="portrait">Portrait abstrait</option>
+                    <option value="pixel">Pixel art</option>
+                    <option value="aquarelle">Aquarelle</option>
+                    <option value="cristal">Cristal</option>
+                    <option value="ville">Ville</option>
+                    <option value="desert">Désert</option>
+                    <option value="aurore">Aurore</option>
+                    <option value="marbre">Marbre</option>
+                    <option value="couleur">Abstrait coloré</option>
+                  </select>
+                </div>
+                <div class="studio-field">
+                  <label for="studio-palette">Palette</label>
+                  <select id="studio-palette">
+                    <option value="auto">Automatique</option>
+                    <option value="neon">Néon</option>
+                    <option value="ocean">Océan</option>
+                    <option value="foret">Forêt</option>
+                    <option value="coucher">Coucher de soleil</option>
+                    <option value="glace">Glace</option>
+                    <option value="or">Or</option>
+                    <option value="pastel">Pastel</option>
+                    <option value="nuit">Nuit</option>
+                    <option value="terre">Terre</option>
+                    <option value="aurore">Aurore</option>
+                    <option value="bonbon">Bonbon</option>
+                    <option value="pixel">Arcade</option>
+                  </select>
+                </div>
+                <div class="studio-field">
+                  <label for="studio-motion">Animation</label>
+                  <select id="studio-motion">
+                    <option value="flow">Flux continu</option>
+                    <option value="loop">Boucle lente</option>
+                    <option value="still">Image fixe</option>
+                  </select>
+                </div>
+                <div class="studio-field">
+                  <label for="studio-colors">Palette GIF</label>
+                  <select id="studio-colors">
+                    <option value="200">200 couleurs</option>
+                    <option value="256">256 couleurs</option>
+                    <option value="120">120 couleurs (léger)</option>
+                    <option value="64">64 couleurs (très léger)</option>
+                  </select>
+                </div>
+                <div class="studio-field">
+                  <label>Graine</label>
+                  <div class="studio-seed-row">
+                    <input type="number" id="studio-seed" min="1" max="999999" value="1" />
+                    <button class="icon-btn light" id="studio-reseed" title="Nouvelle graine">
+                      <svg class="ico" width="15" height="15"><use href="#ico-dice"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="studio-exports">
+                <button class="studio-export" id="studio-png" data-kind="png">
+                  <strong>Image PNG</strong>
+                  <small>Haute résolution</small>
+                </button>
+                <button class="studio-export" id="studio-gif" data-kind="gif">
+                  <strong>GIF animé</strong>
+                  <small>Boucle sans fin</small>
+                </button>
+                <button class="studio-export" id="studio-webm" data-kind="webm">
+                  <strong>Vidéo WebM</strong>
+                  <small id="studio-webm-sub">4 s · 30 i/s</small>
+                </button>
+                <button class="studio-export" id="studio-snap" data-kind="snap">
+                  <strong>Envoyer en snap</strong>
+                  <small>Aux amis</small>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="studio-side">
+            <section class="studio-card">
+              <header class="studio-card-head">
+                <h3>Idées</h3>
+                <button class="btn btn-ghost btn-sm" id="studio-more-ideas">Autres</button>
+              </header>
+              <div class="studio-ideas" id="studio-ideas"></div>
+            </section>
+
+            <section class="studio-card">
+              <header class="studio-card-head">
+                <h3>Galerie</h3>
+                <button class="btn btn-ghost btn-sm" id="studio-clear">Vider</button>
+              </header>
+              <div class="studio-gallery" id="studio-gallery">
+                <p class="studio-empty" id="studio-gallery-empty">Tes créations apparaîtront ici. Tout reste dans ton navigateur.</p>
+              </div>
+            </section>
+
+            <section class="studio-card studio-info">
+              <h3>Comment ça marche ?</h3>
+              <ul>
+                <li><strong>0 €, 0 compte.</strong> Tout est calculé dans ton navigateur.</li>
+                <li><strong>16 styles</strong> procéduraux : nébuleuse, océan, ville néon, aquarelle, pixel art…</li>
+                <li><strong>Mots-clés.</strong> « néon », « forêt », « pastel », « or » orientent couleurs et formes.</li>
+                <li><strong>Graine.</strong> Le même numéro redonne la même création.</li>
+              </ul>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Vue : Discussions -->
+      <section class="view view-chats" id="view-chats" aria-label="Discussions">
+        <div class="pane pane-list">
+          <header class="pane-head">
+            <h2>Discussions</h2>
+            <button class="icon-btn" id="btn-new-chat" title="Nouvelle discussion">
+              <svg class="ico" width="20" height="20"><use href="#ico-plus"/></svg>
+            </button>
+          </header>
+          <!-- Reçus de lecture : ce que Snapchat ne montre que par discussion -->
+          <section class="read-receipts" id="read-receipts">
+            <header class="read-receipts-head">
+              <span class="read-receipts-title">Reçus de lecture</span>
+              <button class="read-receipts-toggle" id="read-receipts-toggle" aria-expanded="true">Replier</button>
+            </header>
+            <div class="read-receipts-body" id="read-receipts-body"></div>
+          </section>
+          <div class="search-box">
+            <input type="search" id="chat-search" placeholder="Rechercher un ami…" />
+          </div>
+          <div class="list" id="chat-list"></div>
+          <div class="empty-list" id="chat-empty">
+            <p>Aucune discussion pour l'instant.</p>
+            <button class="btn btn-soft btn-sm" data-goto="friends">Trouver des amis</button>
+          </div>
+        </div>
+
+        <div class="pane pane-chat" id="pane-chat">
+          <div class="chat-placeholder" id="chat-placeholder">
+            <img src="img/logo.png" alt="" width="72" height="72" style="opacity:.85" />
+            <p>Sélectionne un ami à gauche pour papoter.<br />Tes messages disparaissent après 24 h.</p>
+          </div>
+          <div class="chat" id="chat" hidden>
+            <header class="chat-head">
+              <button class="icon-btn back-btn" id="btn-chat-back" aria-label="Retour">
+                <svg class="ico" width="20" height="20"><use href="#ico-left"/></svg>
+              </button>
+              <div class="avatar sm" id="chat-friend-avatar">🙂</div>
+              <div class="chat-head-meta">
+                <strong id="chat-friend-name">—</strong>
+                <span id="chat-friend-status">Ami</span>
+              </div>
+              <button class="icon-btn danger" id="btn-chat-unfriend" title="Retirer de mes amis">
+                <svg class="ico" width="19" height="19"><use href="#ico-user-minus"/></svg>
+              </button>
+            </header>
+            <div class="chat-body" id="chat-body" aria-live="polite"></div>
+            <div class="typing-indicator" id="typing" hidden>écrit…</div>
+            <form class="chat-form" id="chat-form">
+              <button type="button" class="icon-btn" id="btn-emojis" title="Émojis">😊</button>
+              <div class="emoji-picker" id="emoji-picker" hidden></div>
+              <input type="text" id="chat-input" maxlength="500" placeholder="Envoie un message…" autocomplete="off" />
+              <button class="send-btn" type="submit" aria-label="Envoyer">
+                <svg class="ico" width="19" height="19"><use href="#ico-send"/></svg>
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vue : Stories -->
+      <section class="view view-stories" id="view-stories" aria-label="Stories">
+        <header class="view-head">
+          <div>
+            <h2>Stories</h2>
+            <p>Ce qui se passe chez tes amis — visible 24 h.</p>
+          </div>
+          <button class="btn btn-primary" id="btn-new-story">
+            <svg class="ico" width="16" height="16"><use href="#ico-plus"/></svg>
+            Nouvelle story
+          </button>
+        </header>
+        <div class="stories-grid" id="stories-grid"></div>
+        <div class="empty-list" id="stories-empty">
+          <p>Pas encore de story. Sois le premier à publier&nbsp;!</p>
+        </div>
+      </section>
+
+      <!-- Vue : Amis -->
+      <section class="view view-friends" id="view-friends" aria-label="Amis">
+        <header class="view-head">
+          <div>
+            <h2>Amis</h2>
+            <p id="friend-code-text">Ton code ami : —</p>
+          </div>
+          <button class="btn btn-soft" id="btn-copy-code">Copier mon code</button>
+        </header>
+
+        <div class="add-friend">
+          <input type="text" id="add-friend-input" placeholder="Pseudo ou code ami (SNAAP-…)" />
+          <button class="btn btn-primary" id="btn-add-friend">Ajouter</button>
+        </div>
+        <p class="form-feedback" id="add-friend-feedback" aria-live="polite"></p>
+
+        <div class="friend-columns">
+          <div class="friend-col">
+            <h3>Demandes reçues <span class="count" id="count-incoming">0</span></h3>
+            <div class="list" id="incoming-list"></div>
+            <div class="empty-list sm" id="incoming-empty"><p>Aucune demande en attente.</p></div>
+          </div>
+          <div class="friend-col">
+            <h3>Mes amis <span class="count" id="count-friends">0</span></h3>
+            <div class="list" id="friends-list"></div>
+            <div class="empty-list sm" id="friends-empty"><p>Ajoute tes premiers amis pour commencer&nbsp;!</p></div>
+          </div>
+          <div class="friend-col">
+            <h3>Envoyées <span class="count" id="count-outgoing">0</span></h3>
+            <div class="list" id="outgoing-list"></div>
+            <div class="empty-list sm" id="outgoing-empty"><p>Aucune invitation envoyée.</p></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ MODALES ============ -->
+  <div class="overlay" id="overlay" hidden>
+    <!-- Lecteur de snap / story -->
+    <div class="snap-viewer" id="snap-viewer" hidden>
+      <div class="snap-backdrop" id="snap-backdrop"></div>
+      <div class="snap-progress" id="snap-progress"></div>
+      <header class="snap-top">
+        <div class="avatar sm" id="snap-author-avatar">🙂</div>
+        <div class="snap-author">
+          <strong id="snap-author-name">—</strong>
+          <span id="snap-author-sub">—</span>
+        </div>
+        <span class="snap-countdown" id="snap-countdown" hidden></span>
+        <button class="icon-btn light" id="snap-close" aria-label="Fermer">
+          <svg class="ico" width="18" height="18"><use href="#ico-close"/></svg>
+        </button>
+      </header>
+      <div class="snap-content" id="snap-content">
+        <img id="snap-img" alt="Snap" hidden />
+        <video id="snap-vid" playsinline hidden></video>
+        <p class="snap-caption" id="snap-caption" hidden></p>
+        <div class="snap-actions" id="snap-actions" hidden>
+          <button class="btn btn-soft" id="snap-replay" hidden>
+            <svg class="ico" width="16" height="16"><use href="#ico-replay"/></svg>
+            Rejouer
+          </button>
+        </div>
+      </div>
+      <nav class="snap-nav">
+        <button class="icon-btn light" id="snap-prev" aria-label="Précédent">
+          <svg class="ico" width="18" height="18"><use href="#ico-left"/></svg>
+        </button>
+        <span id="snap-counter"></span>
+        <button class="icon-btn light" id="snap-next" aria-label="Suivant">
+          <svg class="ico" width="18" height="18"><use href="#ico-right"/></svg>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Envoi de snap -->
+    <div class="modal" id="modal-send" hidden role="dialog" aria-modal="true" aria-labelledby="send-title">
+      <header class="modal-head">
+        <button class="icon-btn" data-back aria-label="Retour">
+          <svg class="ico" width="18" height="18"><use href="#ico-left"/></svg>
+        </button>
+        <h3 id="send-title">Envoyer le snap</h3>
+        <button class="icon-btn" data-close aria-label="Fermer">
+          <svg class="ico" width="18" height="18"><use href="#ico-close"/></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <img class="send-preview" id="send-preview" alt="Aperçu du snap" hidden />
+        <p class="help">Choisis un ou plusieurs amis. Le snap disparaîtra une fois ouvert.</p>
+        <div class="friend-pick" id="send-friend-pick"></div>
+        <label class="field">
+          <span>Durée d'affichage</span>
+          <select id="send-duration">
+            <option value="3">3 secondes</option>
+            <option value="5" selected>5 secondes</option>
+            <option value="7">7 secondes</option>
+            <option value="10">10 secondes</option>
+          </select>
+        </label>
+        <p class="form-feedback" id="send-feedback" aria-live="polite"></p>
+      </div>
+      <footer class="modal-foot">
+        <button class="btn btn-soft" data-close>Annuler</button>
+        <button class="btn btn-primary" id="btn-confirm-send">Envoyer</button>
+      </footer>
+    </div>
+
+    <!-- Paramètres -->
+    <div class="modal" id="modal-settings" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <header class="modal-head">
+        <button class="icon-btn" data-back aria-label="Retour">
+          <svg class="ico" width="18" height="18"><use href="#ico-left"/></svg>
+        </button>
+        <h3 id="settings-title">Mon profil</h3>
+        <button class="icon-btn" data-close aria-label="Fermer">
+          <svg class="ico" width="18" height="18"><use href="#ico-close"/></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <div class="profile-row">
+          <div class="bitmoji-preview" id="settings-bitmoji"></div>
+          <div class="profile-row-copy">
+            <strong>Ton Bitmoji</strong>
+            <small>Il apparaît sur la carte et auprès de tes amis.</small>
+            <div class="profile-row-btns">
+              <button class="btn btn-soft btn-sm" id="settings-bitmoji-random">Surprends-moi</button>
+              <button class="btn btn-ghost btn-sm" id="settings-bitmoji-edit">Personnaliser</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bitmoji-editor" id="bitmoji-editor" hidden>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Carnation</span>
+            <div class="bitmoji-swatches" id="bitmoji-skins"></div>
+          </div>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Cheveux</span>
+            <div class="bitmoji-swatches" id="bitmoji-hairs"></div>
+          </div>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Coiffure</span>
+            <div class="bitmoji-pills" id="bitmoji-hairstyles"></div>
+          </div>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Tenue</span>
+            <div class="bitmoji-swatches" id="bitmoji-shirts"></div>
+          </div>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Accessoire</span>
+            <div class="bitmoji-pills" id="bitmoji-accessories"></div>
+          </div>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Expression</span>
+            <div class="bitmoji-pills" id="bitmoji-moods"></div>
+          </div>
+        </div>
+
+
+        <label class="field">
+          <span>Nom affiché</span>
+          <input type="text" id="settings-name" maxlength="32" />
+        </label>
+        <label class="field">
+          <span>Statut</span>
+          <input type="text" id="settings-bio" maxlength="140" placeholder="Un petit mot…" />
+        </label>
+        <div class="code-row">
+          <span>Code ami</span>
+          <code id="settings-code">—</code>
+          <button class="btn btn-soft btn-sm" id="btn-copy-code-2">Copier</button>
+        </div>
+        <p class="form-feedback" id="settings-feedback" aria-live="polite"></p>
+      </div>
+      <footer class="modal-foot split">
+        <button class="btn btn-danger-soft" id="btn-logout">Se déconnecter</button>
+        <div class="foot-right">
+          <button class="btn btn-soft" data-close>Fermer</button>
+          <button class="btn btn-primary" id="btn-save-profile">Enregistrer</button>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Réglages de la caméra -->
+    <div class="modal" id="modal-camera-settings" hidden role="dialog" aria-modal="true" aria-labelledby="cam-settings-title">
+      <header class="modal-head">
+        <button class="icon-btn" data-back aria-label="Retour">
+          <svg class="ico" width="18" height="18"><use href="#ico-left"/></svg>
+        </button>
+        <h3 id="cam-settings-title">Réglages caméra</h3>
+        <button class="icon-btn" data-close aria-label="Fermer">
+          <svg class="ico" width="18" height="18"><use href="#ico-close"/></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <label class="field">
+          <span>Caméra utilisée</span>
+          <select id="cam-device-select"></select>
+        </label>
+        <div class="cam-row">
+          <span>Miroir (mode selfie)</span>
+          <label class="switch"><input type="checkbox" id="cam-mirror" checked /><span></span></label>
+        </div>
+        <div class="cam-row">
+          <span>Suivi du visage</span>
+          <label class="switch"><input type="checkbox" id="cam-track" checked /><span></span></label>
+        </div>
+        <div class="cam-row">
+          <span>Réalité augmentée</span>
+          <label class="switch"><input type="checkbox" id="cam-ar" checked /><span></span></label>
+        </div>
+        <label class="field">
+          <span>Fluidité</span>
+          <select id="cam-quality">
+            <option value="1" selected>Élevée (PC puissant)</option>
+            <option value="0.5">Équilibrée</option>
+            <option value="0.25">Économique (PC ancien)</option>
+          </select>
+        </label>
+        <div class="cam-diag">
+          <div class="cam-diag-head">
+            <strong>Diagnostic</strong>
+            <button class="btn btn-soft btn-sm" id="btn-cam-diagnose">Tester la caméra</button>
+          </div>
+          <pre id="cam-diag-out" aria-live="polite">Clique sur « Tester la caméra » pour vérifier chaque étape.</pre>
+        </div>
+        <p class="form-feedback" id="cam-settings-feedback" aria-live="polite"></p>
+      </div>
+      <footer class="modal-foot">
+        <button class="btn btn-soft" id="btn-cam-retry">Réessayer</button>
+        <button class="btn btn-primary" data-close>Terminé</button>
+      </footer>
+    </div>
+
+    <!-- Visionneuse des spectateurs -->
+    <div class="modal small" id="modal-viewers" hidden role="dialog" aria-modal="true" aria-labelledby="viewers-title">
+      <header class="modal-head">
+        <button class="icon-btn" data-back aria-label="Retour">
+          <svg class="ico" width="18" height="18"><use href="#ico-left"/></svg>
+        </button>
+        <h3 id="viewers-title">Vus par</h3>
+        <button class="icon-btn" data-close aria-label="Fermer">
+          <svg class="ico" width="18" height="18"><use href="#ico-close"/></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <div class="list" id="viewers-list"></div>
+      </div>
+    </div>
+
+    <!-- Nouvelle story -->
+    <div class="modal small" id="modal-story" hidden role="dialog" aria-modal="true" aria-labelledby="story-title">
+      <header class="modal-head">
+        <button class="icon-btn" data-back aria-label="Retour">
+          <svg class="ico" width="18" height="18"><use href="#ico-left"/></svg>
+        </button>
+        <h3 id="story-title">Nouvelle story</h3>
+        <button class="icon-btn" data-close aria-label="Fermer">
+          <svg class="ico" width="18" height="18"><use href="#ico-close"/></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <div class="story-drop" id="story-drop">
+          <p>Glisse une image ici, ou</p>
+          <label class="btn btn-soft">
+            <svg class="ico" width="17" height="17"><use href="#ico-folder"/></svg>
+            Choisir une image
+            <input type="file" id="story-file" accept="image/*" hidden />
+          </label>
+          <img id="story-preview" alt="Aperçu de la story" hidden />
+        </div>
+        <label class="field">
+          <span>Légende</span>
+          <input type="text" id="story-caption" maxlength="120" placeholder="Ce que tu veux dire…" />
+        </label>
+        <p class="form-feedback" id="story-feedback" aria-live="polite"></p>
+      </div>
+      <footer class="modal-foot">
+        <button class="btn btn-soft" data-close>Annuler</button>
+        <button class="btn btn-primary" id="btn-publish-story" disabled>Publier</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="flash" id="flash" hidden></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/ar-engine.js"></script>
+  <script src="js/ai-engine.js"></script>
+  <script src="js/gif-encoder.js"></script>
+  <script src="js/bitmoji.js"></script>
+  <script src="js/worldmap.js"></script>
+  <script src="js/gen-objects.js"></script>
+  <script src="js/generative.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/studio.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/mobile.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

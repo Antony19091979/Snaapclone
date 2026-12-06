@@ -1,0 +1,84 @@
+{
+  "name": "snaap",
+  "productName": "Snaap",
+  "version": "1.5.3",
+  "description": "Snaap — la messagerie éphémère française : snaps, stories et discussions, pour Windows 11.",
+  "main": "main.js",
+  "author": {
+    "name": "Snaap",
+    "email": "bonjour@snaap.app"
+  },
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "web": "node server/standalone.js",
+    "test": "node --test tests/*.test.js",
+    "screenshots": "node scripts/screenshots.mjs",
+    "dist:win": "electron-builder --win nsis portable --x64",
+    "dist:win:portable": "electron-builder --win portable --x64",
+    "pack": "electron-builder --dir --win --x64"
+  },
+  "dependencies": {
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.54.0"
+  },
+  "build": {
+    "appId": "fr.snaap.messagerie",
+    "productName": "Snaap",
+    "copyright": "© 2026 Snaap",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "server/**/*",
+      "app/**/*",
+      "build/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Snaap",
+      "uninstallDisplayName": "Snaap — Messagerie éphémère",
+      "installerLanguages": [
+        "fr_FR"
+      ],
+      "language": "1036",
+      "artifactName": "Snaap-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "Snaap-Portable-${version}.${ext}"
+    },
+    "compression": "maximum"
+  }
+}
