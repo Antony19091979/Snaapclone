@@ -107,8 +107,29 @@ jobs:
             echo "::warning::en-tête node.h introuvable : la passerelle JNI ne compilera pas."
           fi
 
-      - name: Installer le SDK/NDK Android
-        uses: android-actions/setup-android@v3
+      - name: Installer le SDK/NDK Android (sans action tierce)
+        run: |
+          set -euo pipefail
+          # Le runner GitHub a déjà le SDK et le NDK dans /usr/local/lib/android/sdk.
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "SDK détecté : $SDK"
+          ls "$SDK" | head -20
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          # NDK : on prend le plus récent installé, sinon on en installe un.
+          NDK_DIR=$(ls -d "$SDK/ndk"/* 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$NDK_DIR" ]; then
+            echo "Installation du NDK 27.0.12077973…"
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "platforms;android-35" "build-tools;35.0.0"
+            NDK_DIR="$SDK/ndk/27.0.12077973"
+          fi
+          echo "NDK : $NDK_DIR"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "SNAAP_NDK_VERSION=$(basename "$NDK_DIR")" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK" > android/local.properties
+          echo "ndk.dir=$NDK_DIR" >> android/local.properties
+          cat android/local.properties
 
       - name: Créer la clé de signature (ou restaurer celle du dépôt de secrets)
         env:

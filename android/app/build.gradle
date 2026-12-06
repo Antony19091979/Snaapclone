@@ -5,6 +5,10 @@ plugins {
 android {
     namespace 'fr.snaap.messagerie'
     compileSdk 35
+    // NDK fourni par la CI : sans lui, la passerelle JNI ne compile pas.
+    if (System.getenv('SNAAP_NDK_VERSION')) {
+        ndkVersion System.getenv('SNAAP_NDK_VERSION')
+    }
 
     defaultConfig {
         applicationId 'fr.snaap.messagerie'
