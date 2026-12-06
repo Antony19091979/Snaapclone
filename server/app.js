@@ -123,6 +123,58 @@ class ApiError extends Error {
 function createApp({ dataDir, appDir, log = () => {} }) {
   const store = new Store(dataDir);
   store.cleanup();
+
+  // Purge ciblée d'un snap dès son échéance : supprime le snap, son média sur
+  // le disque, et prévient les clients. Ne dépend d'aucune action du client :
+  // c'est ce qui rend l'éphémère réellement garanti.
+  const snapTimers = new Map();
+  function scheduleSnapPurge(snapId, delayMs) {
+    if (snapTimers.has(snapId)) return;
+    const timer = setTimeout(() => {
+      snapTimers.delete(snapId);
+      try {
+        const snap = store.snapById(snapId);
+        if (!snap) return;
+        const now = Date.now();
+        const allClosed = snap.to.every((u) => snap.closedBy && snap.closedBy[u]);
+        const allTimedOut = snap.to.every((u) => snap.deadlineBy && snap.deadlineBy[u] && snap.deadlineBy[u] < now);
+        if (allClosed || allTimedOut) {
+          // 1. le média disparaît du disque (c'est le geste irréversible)
+          if (snap.mediaId) store.deleteMedia(snap.mediaId);
+          // 2. le snap lui-même disparaît : plus de contenu, plus de fichier
+          store.snaps = store.snaps.filter((x) => x.id !== snapId);
+          // 3. on garde une TRACE de reçu (aucun contenu, aucun média) pour que
+          //    l'expéditeur sache que son snap a bien été lu puis détruit.
+          if (!store.receipts) store.receipts = [];
+          store.receipts.push({
+            snapId,
+            from: snap.from,
+            to: snap.to,
+            duration: snap.duration,
+            createdAt: snap.createdAt,
+            openedBy: Object.keys(snap.openedBy || {}),
+            destroyedAt: Date.now(),
+            reason: allClosed ? 'closed' : 'deadline',
+          });
+          store.persist('snaps', 'receipts');
+          for (const u of snap.to) {
+            broadcast(u, { type: 'snap-gone', snapId });
+          }
+          broadcast(snap.from, { type: 'snap-destroyed', snapId });
+          log('Snap ' + snapId.slice(0, 6) + ' détruit à l’échéance.');
+        } else {
+          // d'autres destinataires n'ont pas encore fini : on repasse plus tard
+          const nextDeadline = Math.max(0, ...snap.to.map((u) => (snap.deadlineBy && snap.deadlineBy[u]) || now));
+          scheduleSnapPurge(snapId, Math.max(250, nextDeadline - Date.now()));
+        }
+      } catch (e) {
+        log('Purge : ' + e.message);
+      }
+    }, Math.max(100, delayMs));
+    timer.unref?.();
+    snapTimers.set(snapId, timer);
+  }
+
   const cleanupTimer = setInterval(() => {
     try {
       store.cleanup();
@@ -646,16 +698,37 @@ function createApp({ dataDir, appDir, log = () => {} }) {
 
   api['GET /api/snaps/sent'] = async (ctx) => {
     const { user } = requireUser(ctx.req, ctx.url);
-    const snaps = store.snaps
+    const toUsers = (ids) => ids.map((id) => publicUser(store.userById(id))).filter(Boolean);
+    const alive = store.snaps
       .filter((s) => s.from === user.id)
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, 30)
       .map((s) => ({
-        ...snapForUser(s, user.id),
-        toUsers: s.to.map((id) => publicUser(store.userById(id))).filter(Boolean),
+        id: s.id,
+        createdAt: s.createdAt,
+        duration: s.duration,
+        caption: s.caption,
+        toUsers: toUsers(s.to),
         openedCount: Object.keys(s.openedBy || {}).length,
         closedCount: Object.keys(s.closedBy || {}).length,
+        destroyed: false,
       }));
+    // Les snaps détruits restent visibles comme reçus : état final « détruit ».
+    const receipts = (store.receipts || [])
+      .filter((r) => r.from === user.id)
+      .map((r) => ({
+        id: r.snapId,
+        createdAt: r.createdAt,
+        duration: r.duration,
+        toUsers: toUsers(r.to),
+        openedCount: (r.openedBy || []).length,
+        closedCount: r.reason === 'closed' ? (r.openedBy || []).length : 0,
+        destroyed: true,
+        destroyedAt: r.destroyedAt,
+        reason: r.reason,
+      }));
+    const snaps = alive
+      .concat(receipts)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 30);
     return { snaps };
   };
 
@@ -673,6 +746,9 @@ function createApp({ dataDir, appDir, log = () => {} }) {
       if (!snap.deadlineBy[user.id]) {
         const duration = Math.min(10, Math.max(1, Number(snap.duration) || 5));
         snap.deadlineBy[user.id] = Date.now() + duration * 1000 + 1200;
+        // Destruction ciblée à l'instant exact de l'échéance : le nettoyage
+        // périodique (10 min) serait bien trop tardif pour un média sensible.
+        scheduleSnapPurge(snap.id, duration * 1000 + 1200);
       }
       store.persist('snaps');
       broadcast(snap.from, {
@@ -1000,6 +1076,8 @@ function createApp({ dataDir, appDir, log = () => {} }) {
 
   function close() {
     clearInterval(cleanupTimer);
+    for (const timer of snapTimers.values()) clearTimeout(timer);
+    snapTimers.clear();
     // Débranchement doux des WebSockets gérés par main.js
     for (const socket of sockets) socket.destroy();
     return new Promise((resolve) => server.close(() => resolve()));

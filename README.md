@@ -307,15 +307,20 @@ l'ouverture** :
    la durée restante exacte (`remainingMs`) ;
 3. le client affiche un **compte à rebours aligné sur cette échéance serveur**
    (badge qui passe en rouge dans les deux dernières secondes) ;
-4. un nettoyage périodique côté serveur supprime le snap, son entrée et **son
-   fichier média sur le disque** dès que toutes les échéances sont dépassées —
-   que l'app soit encore ouverte ou non ;
+4. **une purge ciblée se déclenche à l'instant exact de l'échéance** (et non au
+   prochain nettoyage périodique) : elle supprime **le fichier média du disque**,
+   retire le snap de la base et prévient les clients — que l'app soit encore
+   ouverte ou non ;
 5. la boîte de réception et l'aperçu de discussion **filtrent les snaps
-   expirés**, même si personne n'a appelé « fermer ».
+   expirés**, même si personne n'a appelé « fermer » ;
+6. l'expéditeur garde une **trace de reçu** (aucun contenu, aucun média) : il
+   voit « Lu puis détruit » ou « Détruit sans lecture », et sait que son snap a
+   bien existé avant de disparaître — sans jamais pouvoir le récupérer.
 
-Test automatisé : snap de 3 s ouvert par un compte, puis **aucun** appel de
-fermeture — au bout de 4,6 s la boîte de réception est vide et le média a
-disparu (`remainingMs = 4200`, `inbox = 0`).
+Test automatisé : snap de 3 s envoyé à un ami, ouvert par lui, puis **aucun**
+appel de fermeture — 5 s plus tard la boîte de réception est vide, le fichier
+média n'est **plus sur le disque** (`m_… supprimé`), et l'expéditeur voit le
+reçu `{ destroyed: true, opened: 1 }` (`remainingMs = 4200`).
 
 ### 2. Un tableau de reçus de lecture pour tous tes snaps
 
@@ -323,7 +328,9 @@ Snapchat n'affiche l'état de lecture qu'**à l'intérieur** d'une conversation.
 Snaap ajoute une carte **Reçus de lecture** en haut de l'onglet *Discussions* :
 
 - chaque snap envoyé, avec le destinataire et son état : **« Pas encore ouvert »**
-  → **« Ouvert »** → **« Tout lu »** ;
+  → **« Ouvert »** → **« Tout lu »** → **« Lu puis détruit »** ;
+- un **résumé en tête** (« 2 sur 6 snaps tout lu · 2/6 lectures · 1 détruit »)
+  et un bouton pour déplier au-delà des 4 snaps les plus récents ;
 - mise à jour **instantanée** : dès que l'ami ouvre, le serveur diffuse un
   événement `snap-opened` et la ligne change, sans recharger la page ;
 - une notification discrète « 👀 *Bruno a ouvert ton snap* » ;

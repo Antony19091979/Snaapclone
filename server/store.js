@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const COLLECTIONS = ['users', 'sessions', 'friendships', 'snaps', 'messages', 'stories', 'media', 'locations'];
+const COLLECTIONS = ['users', 'sessions', 'friendships', 'snaps', 'messages', 'stories', 'media', 'locations', 'receipts'];
 
 function uid(prefix = '') {
   return prefix + crypto.randomBytes(9).toString('base64url').replace(/[-_]/g, 'x');

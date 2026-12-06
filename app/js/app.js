@@ -936,9 +936,11 @@
         readOpened += Math.min(opened, total);
         if (total > 0 && opened >= total) snapAllRead += 1;
       }
+      const destroyed = all.filter((s) => s.destroyed).length;
       const summary = '<p class="read-receipts-summary">' +
         snapAllRead + ' sur ' + all.length + ' snap' + (all.length > 1 ? 's' : '') + ' tout lu' +
         (readOpened > 0 ? ' · ' + readOpened + '/' + readTotal + ' lecture' + (readTotal > 1 ? 's' : '') : '') +
+        (destroyed ? ' · ' + destroyed + ' détruit' + (destroyed > 1 ? 's' : '') : '') +
         '</p>';
       // On garde les 4 plus récents visibles, et un dépliage si besoin.
       const list = state.receiptsExpanded ? all : all.slice(0, 4);
@@ -947,12 +949,17 @@
           const opened = snap.openedCount || 0;
           const total = (snap.toUsers || []).length;
           const names = (snap.toUsers || []).map((u) => UI.escapeHtml(u.displayName)).join(', ');
-          const state = total === 0 ? '' : opened >= total ? 'Tout lu' : opened ? opened + '/' + total + ' lu' : 'Pas encore ouvert';
-          const cls = opened >= total && total > 0 ? 'is-read' : opened ? 'is-partial' : 'is-sent';
+          let state = total === 0 ? '' : opened >= total ? 'Tout lu' : opened ? opened + '/' + total + ' lu' : 'Pas encore ouvert';
+          let cls = opened >= total && total > 0 ? 'is-read' : opened ? 'is-partial' : 'is-sent';
+          // Snap détruit par le serveur : le contenu n'existe plus, le reçu reste.
+          if (snap.destroyed) {
+            state = opened > 0 ? 'Lu puis détruit' : 'Détruit sans lecture';
+            cls = 'is-destroyed';
+          }
           const mine = snap.from === API.state.user.id;
           void mine;
           return (
-            '<div class="read-receipt" data-snap="' + UI.escapeHtml(snap.id) + '">' +
+            '<div class="read-receipt' + (snap.destroyed ? ' is-destroyed-row' : '') + '" data-snap="' + UI.escapeHtml(snap.id) + '">' +
             '<span class="read-receipt-dot ' + cls + '"></span>' +
             '<span class="read-receipt-meta"><strong>' + names + '</strong>' +
             '<small>' + timeAgoShort(snap.createdAt) + '</small></span>' +
@@ -1253,6 +1260,11 @@
     if (payload.type === 'snap-opened') {
       // Reçu de lecture en direct : l'expéditeur voit l'ouverture aussitôt.
       if (payload.byName) UI.toast('👀 ' + payload.byName + ' a ouvert ton snap', 'ok');
+      refreshReadReceipts();
+      return;
+    }
+    if (payload.type === 'snap-destroyed' || payload.type === 'snap-gone') {
+      // Le serveur a détruit le snap (échéance atteinte) : le reçu se met à jour.
       refreshReadReceipts();
       return;
     }

@@ -2181,6 +2181,10 @@ body.studio-only .studio-head p::after {
 .read-receipt-state { font-size: 11.5px; color: var(--texte-doux); white-space: nowrap; }
 .read-receipt-state.is-read { color: var(--turquoise); }
 .read-receipt-state.is-partial { color: var(--jaune); }
+/* Snap détruit par le serveur : le reçu reste, le contenu n'existe plus. */
+.read-receipt-dot.is-destroyed { background: transparent; border: 1.5px solid #8b5cf6; }
+.read-receipt-state.is-destroyed { color: #a78bfa; }
+.read-receipt.is-destroyed-row .read-receipt-meta strong { color: var(--texte-faible); }
 .snap-countdown {
   margin-left: 6px;
   padding: 3px 9px;
