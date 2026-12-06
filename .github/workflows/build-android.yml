@@ -51,7 +51,12 @@ jobs:
           echo "Téléchargement de $URL"
           curl -sSL --retry 3 --retry-delay 5 -o nodejs-mobile.zip "$URL"
           unzip -q nodejs-mobile.zip -d /tmp/nodejs-mobile
-          find /tmp/nodejs-mobile -maxdepth 3 | head -40
+          echo "=== ARBORESCENCE ==="
+          find /tmp/nodejs-mobile -maxdepth 4 | sort | head -60
+          echo "=== libnode.so ==="
+          find /tmp/nodejs-mobile -name "libnode.so" -o -name "*.so" | head -20
+          echo "=== en-têtes ==="
+          find /tmp/nodejs-mobile -name "node.h" | head -5
 
       - name: Installer les bibliothèques natives (4 architectures)
         run: |
