@@ -16,7 +16,6 @@ android/app/libnode/
 android/app/src/main/nodejs-mobile/
 android/app/src/main/nodejs/server/
 android/app/src/main/nodejs/app/
-android/gradle/wrapper/gradle-wrapper.jar
 
 # Données locales de l'application (comptes, snaps, médias)
 data/
