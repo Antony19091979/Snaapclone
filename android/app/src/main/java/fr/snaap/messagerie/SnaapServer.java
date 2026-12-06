@@ -24,23 +24,47 @@ public class SnaapServer extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        createChannel(this);
-        startForeground(NOTIFICATION_ID, buildNotification(this, "Snaap est actif — tes snaps s'effacent même app fermée."));
+        try {
+            createChannel(this);
+            startForeground(NOTIFICATION_ID, buildNotification(this, "Snaap est actif — tes snaps s'effacent même app fermée."));
+        } catch (Throwable t) {
+            // ANDROID 14+ : un service de premier plan mal déclaré lève une
+            // SecurityException. On ne garde JAMAIS le service dans ce cas :
+            // sans premier plan, Android le tuerait de toute façon.
+            android.util.Log.w("SnaapServer", "premier plan indisponible : " + t);
+            stopSelf();
+        }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        NodeBridge.start(this, new NodeBridge.Listener() {
-            @Override
-            public void onReady(int port, String ignored) {
-                // rien à faire : la WebView se connecte au port
+        // Le serveur est démarré par MainActivity ; ce service ne fait que
+        // maintenir le processus vivant. S'il n'est pas au premier plan, il
+        // s'arrête de lui-même sans faire tomber l'application.
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // Android 14+ exige que le type de service soit autorisé.
+                int type = getForegroundServiceType(this);
+                if (type == 0) {
+                    stopSelf();
+                    return START_NOT_STICKY;
+                }
             }
+            NodeBridge.start(this, new NodeBridge.Listener() {
+                @Override
+                public void onReady(int port, String ignored) {
+                    // rien à faire : la WebView se connecte au port
+                }
 
-            @Override
-            public void onError(String message) {
-                android.util.Log.e("SnaapServer", message);
-            }
-        });
+                @Override
+                public void onError(String message) {
+                    android.util.Log.e("SnaapServer", message);
+                }
+            });
+        } catch (Throwable t) {
+            android.util.Log.e("SnaapServer", "démarrage impossible : " + t);
+            stopSelf();
+        }
         return START_STICKY;
     }
 
@@ -89,12 +113,19 @@ public class SnaapServer extends Service {
                 .build();
     }
 
-    static void start(Context context) {
-        Intent intent = new Intent(context, SnaapServer.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(intent);
-        } else {
-            context.startService(intent);
+    /** Démarre le service sans jamais faire échouer l'application. */
+    static boolean start(Context context) {
+        try {
+            Intent intent = new Intent(context, SnaapServer.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent);
+            } else {
+                context.startService(intent);
+            }
+            return true;
+        } catch (Throwable t) {
+            android.util.Log.w("SnaapServer", "service refusé par Android : " + t);
+            return false;
         }
     }
 }

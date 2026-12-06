@@ -17,8 +17,8 @@ android {
         // futurs installent aussi l'APK (compatibilité ascendante d'Android).
         minSdk 26
         targetSdk 35
-        versionCode 1520
-        versionName '1.5.2'
+        versionCode 1530
+        versionName '1.5.3'
         ndk {
             // Architectures utiles : téléphones récents (arm64), anciens (armv7),
             // et émulateurs x86_64. x86 32 bits est exclu : libnode.so fourni

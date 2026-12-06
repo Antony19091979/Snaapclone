@@ -113,14 +113,16 @@
   // l'application gérer la navigation interne (bouton retour des discussions).
   // ---------------------------------------------------------------------
   function hookBackButton() {
-    if (!window.SnaapNative || !window.SnaapNative.onBack) return;
-    window.SnaapNative.onBack(() => {
+    if (!window.SnaapNative) return;
+    // L'activité Android appelle window.SnaapNativeBack(). true = événement
+    // consommé (on ne quitte pas l'application).
+    window.SnaapNativeBack = function () {
       const chats = document.querySelector('#view-chats.is-active');
       if (chats && chats.classList.contains('chat-open')) {
         const back = document.querySelector('#btn-chat-back');
         if (back) {
           back.click();
-          return true; // événement consommé
+          return true;
         }
       }
       const modal = document.querySelector('.modal.is-open');
@@ -128,8 +130,8 @@
         modal.classList.remove('is-open');
         return true;
       }
-      return false; // laisse Android remonter (retour = quitter)
-    });
+      return false;
+    };
   }
 
   // Le sélecteur de caméra n'a pas de sens sur téléphone : on explique.

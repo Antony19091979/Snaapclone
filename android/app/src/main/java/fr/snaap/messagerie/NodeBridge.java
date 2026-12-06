@@ -1,8 +1,10 @@
-// NodeBridge — démarre et arrête le serveur Node.js embarqué.
+// NodeBridge — démarre le serveur Node.js embarqué (nodejs-mobile).
 //
-// nodejs-mobile ne fournit que la bibliothèque native libnode.so : ce fichier
-// la pilote directement, sans dépendance tierce. Le serveur Node démarre sur
-// un thread dédié et reste vivant tant que l'application tourne.
+// CORRECTIF IMPORTANT : les symboles JNI (nativeInit, nativeStartNode) sont
+// compilés dans libsnaap_node.so, alors que Node lui-même est dans libnode.so.
+// Charger « node » directement levait UnsatisfiedLinkError et fermait
+// l'application au démarrage. On charge donc d'abord notre passerelle, qui
+// dépend de libnode.so (chargée automatiquement par le système).
 package fr.snaap.messagerie;
 
 import android.content.Context;
@@ -16,46 +18,75 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 final class NodeBridge {
 
     private static final String TAG = "SnaapNode";
     private static final int SERVER_PORT = 4173;
+    private static final String VERSION_TAG = "1.5.3";
 
+    private static boolean loaded = false;
+    private static String loadError = null;
+
+    // Toutes les erreurs natives sont capturées : l'application affiche un
+    // diagnostic au lieu de se fermer sans explication.
     static {
-        System.loadLibrary("node");
-        nativeInit();
+        try {
+            System.loadLibrary("snaap_node");
+            nativeInit();
+            loaded = true;
+        } catch (Throwable t) {
+            loadError = t.getClass().getSimpleName() + " : " + t.getMessage();
+            Log.e(TAG, "Chargement de la passerelle impossible", t);
+        }
     }
 
     private static native void nativeInit();
 
-    // Lance node avec argc/argv et attend son code de sortie.
-    // Le thread est dédié : le serveur HTTP ne rend jamais la main.
     private static native int nativeStartNode(String[] argv);
 
-    private static Thread nodeThread;
     private static volatile boolean running = false;
+    private static String lastError = null;
 
     private NodeBridge() {}
 
-    /** Copie les ressources embarquées (serveur + interface) dans un dossier privé. */
+    static String loadError() {
+        return loadError;
+    }
+
+    static String lastError() {
+        return lastError;
+    }
+
+    static boolean isLoaded() {
+        return loaded;
+    }
+
+    static int serverPort() {
+        return SERVER_PORT;
+    }
+
+    static boolean isRunning() {
+        return running;
+    }
+
+    // ------------------------------------------------------------------
+    // Ressources embarquées (serveur + interface)
+    // ------------------------------------------------------------------
     static File extractAssets(Context context) throws IOException {
         File root = new File(context.getFilesDir(), "snaap");
         File stamp = new File(root, ".version");
-        String version = "1.5.2";
-        if (stamp.exists() && version.equals(readText(stamp))) {
+        if (stamp.exists() && VERSION_TAG.equals(readText(stamp))) {
             return root;
         }
         deleteRecursive(root);
         root.mkdirs();
         copyAssetTree(context, "", root);
-        writeText(stamp, version);
+        writeText(stamp, VERSION_TAG);
         return root;
     }
 
-    private static void copyAssetTree(Context context, String assetPath, File destDir) throws IOException {
+    private static void copyAssetTree(Context context, String assetPath, File dest) throws IOException {
         String prefix = assetPath.isEmpty() ? "" : assetPath + "/";
         String[] names;
         try {
@@ -64,28 +95,25 @@ final class NodeBridge {
             names = null;
         }
         if (names == null || names.length == 0) {
-            // Fichier simple
             try (InputStream in = context.getAssets().open(assetPath)) {
-                File out = destDir;
-                try (FileOutputStream fos = new FileOutputStream(out)) {
-                    copy(in, fos);
+                try (FileOutputStream out = new FileOutputStream(dest)) {
+                    copy(in, out);
                 }
             }
             return;
         }
-        if (!destDir.exists()) destDir.mkdirs();
+        if (!dest.exists() && !dest.mkdirs()) {
+            throw new IOException("dossier impossible à créer : " + dest);
+        }
         for (String name : names) {
-            File child = new File(destDir, name);
-            copyAssetTree(context, prefix + name, child);
+            copyAssetTree(context, prefix + name, new File(dest, name));
         }
     }
 
     private static void copy(InputStream in, FileOutputStream out) throws IOException {
         byte[] buffer = new byte[64 * 1024];
         int read;
-        while ((read = in.read(buffer)) != -1) {
-            out.write(buffer, 0, read);
-        }
+        while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
     }
 
     private static String readText(File file) {
@@ -124,51 +152,55 @@ final class NodeBridge {
         file.delete();
     }
 
-    static int serverPort() {
-        return SERVER_PORT;
-    }
-
-    static boolean isRunning() {
-        return running;
-    }
-
-    /** Démarre Node (une seule fois). Le callback arrive sur le thread principal. */
+    // ------------------------------------------------------------------
+    // Démarrage
+    // ------------------------------------------------------------------
     static synchronized void start(final Context context, final Listener listener) {
         final Handler main = new Handler(Looper.getMainLooper());
+
+        if (!loaded) {
+            main.post(() -> listener.onError("Bibliothèque native indisponible — " + loadError));
+            return;
+        }
         if (running) {
             main.post(() -> listener.onReady(SERVER_PORT, null));
             return;
         }
-        nodeThread = new Thread(() -> {
+
+        Thread thread = new Thread(() -> {
             try {
                 File root = extractAssets(context);
-                File dataDir = new File(context.getFilesDir(), "donnees");
-                if (!dataDir.exists()) dataDir.mkdirs();
-
+                File entry = new File(root, "server-mobile.js");
+                if (!entry.exists()) {
+                    throw new IOException("server-mobile.js absent de l'APK");
+                }
+                Log.i(TAG, "Serveur : " + entry.getAbsolutePath());
                 List<String> argv = new ArrayList<>();
                 argv.add("node");
-                argv.add(new File(root, "server-mobile.js").getAbsolutePath());
-
+                argv.add(entry.getAbsolutePath());
                 running = true;
+                lastError = null;
                 final int code = nativeStartNode(argv.toArray(new String[0]));
                 running = false;
-                main.post(() -> {
-                    if (code != 0) listener.onError("Le serveur s'est arrêté (code " + code + ").");
-                });
+                if (code != 0) {
+                    lastError = "Le serveur s'est arrêté (code " + code + ").";
+                    main.post(() -> listener.onError(lastError));
+                }
             } catch (Throwable t) {
                 running = false;
+                lastError = t.getClass().getSimpleName() + " : " + t.getMessage();
                 Log.e(TAG, "démarrage impossible", t);
-                final String message = t.getClass().getSimpleName() + " : " + t.getMessage();
-                main.post(() -> listener.onError(message));
+                main.post(() -> listener.onError(lastError));
             }
         }, "snaap-node");
-        nodeThread.setDaemon(true);
-        nodeThread.start();
+        thread.setDaemon(true);
+        thread.start();
 
-        // Attente courte : le port doit répondre avant d'afficher l'interface.
+        // Node met ~1 s à ouvrir son port : on informe l'interface, qui attend
+        // le serveur en affichant un écran de démarrage (jamais de fermeture).
         main.postDelayed(() -> {
             if (running) listener.onReady(SERVER_PORT, null);
-        }, 1200);
+        }, 1500);
     }
 
     interface Listener {
