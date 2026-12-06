@@ -24,6 +24,12 @@ android {
             // anciens (armv7), et émulateurs (x86_64 / x86).
             abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'
         }
+        externalNativeBuild {
+            cmake {
+                // libnode.so est bâti avec la STL partagée : on doit utiliser la même.
+                arguments '-DANDROID_STL=c++_shared'
+            }
+        }
     }
 
     signingConfigs {
@@ -58,8 +64,12 @@ android {
     }
 
     packagingOptions {
-        // Les bibliothèques natives de Node.js mobile sont déjà alignées.
-        jniLibs { useLegacyPackaging = false }
+        // libnode.so est générique : Android doit l'installer décompressé hors
+        // des APK splits, comme les autres bibliothèques natives.
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += ['**/libnode.so']
+        }
     }
 
     externalNativeBuild {
@@ -74,7 +84,6 @@ android {
             // Le serveur Node + l'interface web sont embarqués tels quels dans
             // l'APK : aucun code n'est réécrit, c'est le même serveur que sur PC.
             assets.srcDirs += ['src/main/nodejs']
-            jniLibs.srcDirs += ['libnode']
         }
     }
 }
