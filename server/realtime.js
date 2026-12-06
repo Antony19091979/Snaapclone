@@ -23,7 +23,7 @@ function attachRealtime(server, backend) {
       if (ws.readyState === ws.OPEN) ws.ping();
     }
   }, 30_000);
-  timer.unref?.();
+  if (typeof timer.unref === 'function') timer.unref();
 
   return wss;
 }

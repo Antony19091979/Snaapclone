@@ -171,7 +171,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
         log('Purge : ' + e.message);
       }
     }, Math.max(100, delayMs));
-    timer.unref?.();
+    if (typeof timer.unref === 'function') timer.unref();
     snapTimers.set(snapId, timer);
   }
 
@@ -182,7 +182,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
       log('Nettoyage : ' + e.message);
     }
   }, 10 * 60 * 1000);
-  cleanupTimer.unref?.();
+  if (typeof cleanupTimer.unref === 'function') cleanupTimer.unref();
 
   const sockets = new Set();
 
@@ -257,7 +257,8 @@ function createApp({ dataDir, appDir, log = () => {} }) {
       const other = store.userById(otherId);
       if (!other) continue;
       if (f.status === 'accepted') {
-        const lastMsg = store.messagesBetween(user.id, otherId).at(-1) || null;
+        const thread = store.messagesBetween(user.id, otherId);
+        const lastMsg = thread.length ? thread[thread.length - 1] : null;
         friends.push({
           ...publicUser(other),
           friendSince: f.createdAt,
@@ -560,8 +561,8 @@ function createApp({ dataDir, appDir, log = () => {} }) {
     }));
     storyGroups.sort((a, b) => {
       if (a.mine !== b.mine) return a.mine ? -1 : 1;
-      const lastA = a.stories.at(-1).createdAt;
-      const lastB = b.stories.at(-1).createdAt;
+      const lastA = a.stories[a.stories.length - 1].createdAt;
+      const lastB = b.stories[b.stories.length - 1].createdAt;
       return lastB - lastA;
     });
 
@@ -1021,7 +1022,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
           notifyMessage(result.message);
         }
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify(result ?? { ok: true }));
+        res.end(JSON.stringify(result === undefined || result === null ? { ok: true } : result));
         return;
       }
 

@@ -1,0 +1,4 @@
+// Projet racine : aucun plugin ici, tout est déclaré par module.
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

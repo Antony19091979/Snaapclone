@@ -2375,3 +2375,189 @@ body.studio-only .studio-head p::after {
 .studio-detected-tag.is-obj { color: var(--jaune); border-color: rgba(255, 252, 0, 0.4); background: rgba(255, 252, 0, 0.1); font-weight: 600; }
 .studio-detected-tag.is-pal { color: var(--violet); border-color: rgba(167, 139, 250, 0.38); }
 .studio-detected-hint { font-size: 11px; color: var(--texte-faible); }
+
+/* ==========================================================================
+   TÉLÉPHONE (APK Android) — la barre latérale devient une barre d'onglets
+   fixe en bas, l'application occupe tout l'écran, les encoches sont gérées.
+   Les règles ne s'appliquent qu'aux petits écrans : le bureau est inchangé.
+   ========================================================================== */
+
+@media (max-width: 720px) {
+  :root {
+    --vh-app: 100vh;
+    --tabbar-h: 62px;
+    /* encoches : haut, bas, gauche, droite */
+    --sa-t: env(safe-area-inset-top, 0px);
+    --sa-b: env(safe-area-inset-bottom, 0px);
+    --sa-l: env(safe-area-inset-left, 0px);
+    --sa-r: env(safe-area-inset-right, 0px);
+  }
+
+  html, body {
+    height: 100%;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* L'application remplit l'écran ; la barre latérale sort du flux. */
+  .app {
+    display: block;
+    height: var(--vh-app);
+    padding-top: var(--sa-t);
+  }
+
+  .main {
+    height: 100%;
+    padding-bottom: calc(var(--tabbar-h) + var(--sa-b));
+    overflow: hidden;
+  }
+
+  .sidebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4000;
+    display: block;
+    height: calc(var(--tabbar-h) + var(--sa-b));
+    padding: 0 var(--sa-r) var(--sa-b) var(--sa-l);
+    border-right: none;
+    border-top: 1px solid var(--bordure);
+    background: rgba(12, 15, 22, 0.97);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  /* Le clavier ouvert : la barre disparaît pour ne pas flotter au milieu. */
+  body.keyboard-open .sidebar { display: none; }
+  body.keyboard-open .main { padding-bottom: 0; }
+
+  /* Seuls les onglets restent : plus de profil, plus de Mode Duo, plus de
+     liste d'amis ni de statut dans la barre du bas (ils vivent ailleurs). */
+  .sidebar-head,
+  .sidebar-friends,
+  .duo-link,
+  .sidebar-foot { display: none !important; }
+
+  .sidebar-nav {
+    display: flex;
+    flex-direction: row;   /* la règle de base est en colonne */
+    height: var(--tabbar-h);
+    gap: 2px;
+    padding: 0;
+    margin: 0;
+  }
+
+  .nav-item {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 7px 2px 6px;
+    border-radius: 12px;
+    border: none;
+    background: transparent;
+    color: var(--texte-faible);
+    position: relative;
+  }
+
+  .nav-item.is-active {
+    color: var(--jaune);
+    background: rgba(255, 252, 0, 0.08);
+  }
+
+  /* Le libellé court doit tenir : 10,5 px max, jamais sur deux lignes. */
+  .nav-item span:not(.nav-ico):not(.badge) {
+    display: block;
+    font-size: 10.5px;
+    line-height: 1.15;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .nav-item .nav-ico { width: 23px; height: 23px; }
+  .nav-item .badge { position: absolute; top: 4px; right: calc(50% - 20px); }
+
+  /* Aucun débordement horizontal, jamais. */
+  .view, .main, .app { max-width: 100vw; overflow-x: hidden; }
+
+  /* --- Appareil photo : plein écran, commandes accessibles au pouce --- */
+  .view-camera { padding: 0; }
+  .camera-stage { border-radius: 0; height: 100%; }
+  .camera-topbar { top: calc(10px + var(--sa-t)); left: 10px; right: 10px; }
+  .camera-topbar .pill { font-size: 12px; padding: 7px 11px; }
+  .camera-toolbar { bottom: 14px; gap: 12px; padding: 0 12px; }
+  .camera-shutter, #btn-capture { width: 68px; height: 68px; }
+  .camera-empty { padding: 20px 22px; }
+  .camera-empty h2 { font-size: 26px; }
+  .camera-empty p { font-size: 13.5px; }
+  .camera-actions { flex-direction: column; width: 100%; gap: 9px; }
+  .camera-actions .btn { width: 100%; justify-content: center; }
+  #fx-panel { max-height: 46vh; }
+
+  /* --- Discussions : une seule colonne, le fil prend tout l'écran --- */
+  .view-chats { padding: 0; }
+  .pane-list { width: 100%; padding: 12px 12px 0; }
+  .pane-chat { background: var(--fond); }
+  .chat-head { padding: calc(8px + var(--sa-t)) 12px 8px; }
+  .chat-composer { padding-bottom: 8px; }
+
+  /* --- Carte : le plan d'abord, les panneaux repliés dessous --- */
+  .view-map { padding: 0; }
+  .map-stage { min-height: 52vh; border-radius: 0; }
+  .map-topbar { top: calc(8px + var(--sa-t)); left: 8px; right: 8px; gap: 6px; }
+  .map-search { flex: 1 1 auto; min-width: 0; }
+  .map-search input { font-size: 13px; }
+  .map-side { max-height: 40vh; overflow-y: auto; }
+  .map-panel { padding: 12px; }
+
+  /* --- Studio : pleine largeur, aperçu plus haut que large --- */
+  .view-studio { padding: 12px 12px 8px; }
+  .studio-head h2 { font-size: 21px; }
+  .studio-head p { font-size: 12.5px; }
+  .studio-stage { min-height: 42vh; }
+  .studio-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio-exports { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio-prompt-tools { flex-wrap: wrap; }
+
+  /* --- Stories, Amis, Profil : marges de téléphone --- */
+  .view-stories, .view-friends { padding: 16px 14px calc(20px + var(--tabbar-h)); }
+  .view-stories h2, .view-friends h2 { font-size: 22px; }
+
+  /* --- Textes qui parlent de souris --- */
+  .map-hint { font-size: 11.5px; }
+
+  /* --- Fenêtres modales : plein écran, boutons atteignables --- */
+  .modal { width: 100%; max-width: 100%; max-height: 92%; border-radius: 18px 18px 0 0; margin-top: auto; }
+  .modal-backdrop { align-items: flex-end; }
+  .modal-body { padding-bottom: calc(16px + var(--tabbar-h)); }
+  .modal-foot { position: sticky; bottom: 0; background: var(--panneau); padding-bottom: calc(10px + var(--sa-b)); }
+
+  /* --- Toasts au-dessus de la barre d'onglets --- */
+  .toast-host { bottom: calc(var(--tabbar-h) + var(--sa-b) + 8px) !important; }
+
+  /* Pas de sélection de texte accidentelle en glissant sur les boutons. */
+  .nav-item, .btn, .pill, .icon-btn, .filters button { -webkit-user-select: none; user-select: none; }
+}
+
+/* Téléphone en paysage : barre plus basse, caméra plein cadre. */
+@media (max-width: 900px) and (max-height: 460px) and (orientation: landscape) {
+  :root { --tabbar-h: 52px; }
+  .camera-toolbar { bottom: 8px; }
+  .nav-item span:not(.nav-ico):not(.badge) { display: none; }
+  .map-side { max-height: 46vh; }
+}
+
+/* Mode natif (APK) : l'application est installée, pas de navigateur autour. */
+body.is-native .web-only { display: none !important; }
+body.is-native {
+  /* évite le rebond élastique et le zoom au double-tap */
+  touch-action: manipulation;
+}

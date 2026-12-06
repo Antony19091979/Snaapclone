@@ -1,0 +1,81 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+android {
+    namespace 'fr.snaap.messagerie'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'fr.snaap.messagerie'
+        // minSdk 26 : Node.js mobile et WebView moderne sur tous les Android visés.
+        // targetSdk 35 : exigence Google Play pour Android 15 ; les Android 16 et 17
+        // futurs installent aussi l'APK (compatibilité ascendante d'Android).
+        minSdk 26
+        targetSdk 35
+        versionCode 1510
+        versionName '1.5.1'
+        ndk {
+            // Les quatre architectures Android : téléphones récents (arm64),
+            // anciens (armv7), et émulateurs (x86_64 / x86).
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'
+        }
+    }
+
+    signingConfigs {
+        release {
+            // La clé de release n'est jamais dans le dépôt : la CI l'injecte
+            // depuis les secrets GitHub (voir .github/workflows/build-android.yml).
+            if (System.getenv('SNAAP_KEYSTORE_PATH')) {
+                storeFile file(System.getenv('SNAAP_KEYSTORE_PATH'))
+                storePassword System.getenv('SNAAP_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SNAAP_KEY_ALIAS')
+                keyPassword System.getenv('SNAAP_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('SNAAP_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        // Les bibliothèques natives de Node.js mobile sont déjà alignées.
+        jniLibs { useLegacyPackaging = false }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    sourceSets {
+        main {
+            // Le serveur Node + l'interface web sont embarqués tels quels dans
+            // l'APK : aucun code n'est réécrit, c'est le même serveur que sur PC.
+            assets.srcDirs += ['src/main/nodejs']
+            jniLibs.srcDirs += ['libnode']
+        }
+    }
+}
+
+dependencies {
+    // nodejs-mobile ne fournit que le binaire natif (libnode) : on pilote Node
+    // directement depuis Java, sans aucune bibliothèque tierce (0 dépendance).
+}

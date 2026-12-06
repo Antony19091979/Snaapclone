@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fantôme Snaap, pour l'icône adaptative Android 8+ (zone sûre 108dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18">
+        <path
+            android:fillColor="#111318"
+            android:pathData="M36,6C20.5,6 10,17.7 10,32.5C10,49 21.5,61 36,61S62,49 62,32.5C62,17.7 51.5,6 36,6Z" />
+        <path
+            android:fillColor="#FFFC00"
+            android:pathData="M28,28.5m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
+        <path
+            android:fillColor="#FFFC00"
+            android:pathData="M44,28.5m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
+        <path
+            android:fillColor="#FFFC00"
+            android:pathData="M27,42c2,-1.6 5.5,-2.4 9,-2.4s7,0.8 9,2.4c-2.4,2.2 -5.5,3.3 -9,3.3S29.4,44.2 27,42Z" />
+    </group>
+</vector>

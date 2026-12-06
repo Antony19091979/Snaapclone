@@ -1,9 +1,27 @@
+# Dépendances
 node_modules/
+
+# Constructions
 release/
 dist/
-out/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# Bibliothèques natives et ressources générées pour Android (téléchargées par la CI)
+android/app/libnode/
+android/app/src/main/nodejs-mobile/
+android/app/src/main/nodejs/server/
+android/app/src/main/nodejs/app/
+android/gradle/wrapper/gradle-wrapper.jar
+
+# Données locales de l'application (comptes, snaps, médias)
 data/
 *.log
+
+# Système
 .DS_Store
-.env
-docs/shots/
+Thumbs.db

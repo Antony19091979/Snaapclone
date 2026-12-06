@@ -1603,7 +1603,7 @@
   }
 
   async function showStoryViewers(group) {
-    const story = group.stories.at(-1);
+    const story = group.stories[group.stories.length - 1];
     if (!story) return;
     const list = $('#viewers-list');
     list.innerHTML = '<p class="help">Chargement…</p>';

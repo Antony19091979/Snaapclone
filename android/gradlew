@@ -1,0 +1,31 @@
+#!/bin/sh
+# gradlew — lance Gradle sans installation locale (wrapper standard).
+set -e
+
+APP_HOME=$(cd "$(dirname "$0")" && pwd)
+GRADLE_VERSION=8.9
+WRAPPER_JAR="$APP_HOME/gradle/wrapper/gradle-wrapper.jar"
+
+wrapper_jar() {
+  if [ -f "$WRAPPER_JAR" ]; then return 0; fi
+  echo "Récupération du wrapper Gradle $GRADLE_VERSION…"
+  mkdir -p "$APP_HOME/gradle/wrapper"
+  curl -sSL --fail -o "$WRAPPER_JAR" \
+    "https://github.com/gradle/gradle/raw/v${GRADLE_VERSION}.0/gradle/wrapper/gradle-wrapper.jar" \
+    || curl -sSL --fail -o "$WRAPPER_JAR" \
+      "https://repo1.maven.org/maven2/org/gradle/gradle-wrapper/${GRADLE_VERSION}/gradle-wrapper-${GRADLE_VERSION}.jar"
+}
+
+run_gradle() {
+  if command -v java >/dev/null 2>&1; then
+    wrapper_jar
+    exec java -classpath "$WRAPPER_JAR" org.gradle.wrapper.GradleWrapperMain "$@"
+  fi
+  if command -v gradle >/dev/null 2>&1; then
+    exec gradle "$@"
+  fi
+  echo "Java ou Gradle est requis pour construire l'APK." >&2
+  exit 1
+}
+
+run_gradle "$@"

@@ -376,7 +376,8 @@
       ctx.fillStyle = 'rgba(255,252,0,.9)';
       ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Clique sur la carte à l’endroit de ta position', cssW / 2, cssH - 18);
+      const tap = window.SnaapMobile && window.SnaapMobile.isTouch();
+      ctx.fillText(tap ? 'Touche la carte à l’endroit de ta position' : 'Clique sur la carte à l’endroit de ta position', cssW / 2, cssH - 18);
     }
   }
 
