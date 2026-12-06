@@ -23,6 +23,8 @@
   // éviter les tremblements.
   const SKIN = { cbMin: 77, cbMax: 131, crMin: 133, crMax: 177 }; // plages usuelles
 
+  const max = (a, b) => (a > b ? a : b);
+
   function createFaceTracker() {
     const W = 96;
     const H = 72;
@@ -40,6 +42,10 @@
       present: false,
       lastSeen: 0,
       eyeY: 0.34, // ligne des yeux (sourcils/yeux détectés)
+      eyeL: null, // centre de l'œil gauche (normalisé) — pour aligner les accessoires
+      eyeR: null, // centre de l'œil droit
+      eyeSep: 0, // écart entre les deux yeux (normalisé)
+      mouthY: 0, // ligne de la bouche, utile aux effets du bas du visage
     };
 
     // ------------------------------------------------------------------
@@ -164,14 +170,74 @@
       const detected = winner && winner.score > 0.22;
 
       if (detected) {
-        // Centroïde de peau + boîte englobante dans la fenêtre gagnante
+        // La fenêtre gagnante (32×40 px) est plus grande qu'un visage : son
+        // centre flotte. On mesure donc le visage par LIGNES de peau à
+        // l'intérieur de la fenêtre : la rangée la plus large donne la largeur
+        // réelle et le centre horizontal (au front/aux pommettes, le visage est
+        // le plus large). C'est la même logique qu'un détecteur de repères.
+        // On cherche les lignes sur toute l'image : un visage plus large que
+        // la fenêtre (proche caméra) serait sinon tronqué, et son centre
+        // décalé. Le torse, lui, est écarté en amont par le test de densité.
+        const rx0 = 0;
+        const rx1 = W;
+        const ry0 = 0;
+        const ry1 = H;
+        let widestRow = -1;
+        let widestLeft = 0;
+        let widestRight = 0;
+        let widestSpan = 0;
+        for (let y = ry0; y < ry1; y++) {
+          let first = -1;
+          let last = -1;
+          for (let x = rx0; x < rx1; x++) {
+            if (!skin[y * W + x]) continue;
+            if (first < 0) first = x;
+            last = x;
+          }
+          if (first < 0) continue;
+          const span = last - first;
+          if (span > widestSpan) {
+            widestSpan = span;
+            widestRow = y;
+            widestLeft = first;
+            widestRight = last;
+          }
+        }
+        let minX = widestLeft;
+        let maxX = widestRight;
+        let minY = ry0;
+        let maxY = ry1;
+        // Hauteur : on part du haut de la peau et on descend jusqu'à ce que la
+        // ligne devienne très étroite (menton/cou).
+        if (widestSpan > 0) {
+          const widthFloor = Math.max(3, widestSpan * 0.35);
+          for (let y = widestRow; y > ry0; y--) {
+            let first = -1;
+            let last = -1;
+            for (let x = rx0; x < rx1; x++) {
+              if (!skin[y * W + x]) continue;
+              if (first < 0) first = x;
+              last = x;
+            }
+            if (first < 0 || last - first < widthFloor) break;
+            minY = y;
+          }
+          for (let y = widestRow; y < ry1 - 1; y++) {
+            let first = -1;
+            let last = -1;
+            for (let x = rx0; x < rx1; x++) {
+              if (!skin[y * W + x]) continue;
+              if (first < 0) first = x;
+              last = x;
+            }
+            if (first < 0 || last - first < widthFloor) break;
+            maxY = y;
+          }
+        }
+
         let sum = 0;
         let sxSum = 0;
         let sySum = 0;
-        let minX = winner.x1;
-        let maxX = winner.x0;
-        let minY = winner.y1;
-        let maxY = winner.y0;
         let lMass = 0;
         let rMass = 0;
         // La peau du bas (cou, épaules, mains) ne doit pas tirer le centre
@@ -194,38 +260,66 @@
         }
         const cx = sxSum / sum / W;
         let cy = sySum / sum / H;
-        // Ligne des yeux : rangée la plus sombre de la moitié haute du visage.
-        // On s'en sert pour poser les lunettes/masques au bon endroit, et on
-        // recentre verticalement le visage sur cette ligne.
-        let eyeRow = -1;
+        // ------------------------------------------------------------------
+        // Géométrie du visage. On part de la boîte de peau (fiable) et on en
+        // déduit les points d'ancrage par proportions humaines : les yeux sont
+        // à ~42 % de la hauteur du visage, écartés de ~44 % de sa largeur.
+        // Chercher les « taches sombres » ne marchait pas : cheveux, sourcils
+        // et ombres donnent des lignes plus sombres que les yeux.
+        // ------------------------------------------------------------------
+        const rawW = Math.max(6, maxX - minX); // largeur de peau mesurée
+        const fh = Math.max(6, maxY - minY); // hauteur de peau mesurée
+        // Symétrisation : une joue éclairée ou maquillée peut sortir du masque
+        // de peau et décaler la boîte d'un côté. Le visage est symétrique, on
+        // recentre donc la largeur sur le centroïde de peau.
+        // Milieu de la boîte de peau : le masque est symétrique, c'est le
+        // repère le plus stable (le centroïde, lui, dérive avec le front).
+        const faceCx = (minX + maxX) / 2;
+        const fw = rawW;
+        const eyeRowF = minY + fh * 0.44;
+
+        // Raffinement : dans une bande étroite autour de l'estimation, on
+        // garde la ligne la plus sombre SI elle est proche de la prédiction.
+        // Ça suit les yeux quand ils sont très marqués, sans jamais partir
+        // dans les cheveux.
+        let eyeRow = Math.round(eyeRowF);
         let bestDark = 0;
-        const eyeZoneStart = Math.floor(minY + (maxY - minY) * 0.12);
-        const eyeZoneEnd = Math.floor(minY + (maxY - minY) * 0.62);
-        for (let y = eyeZoneStart; y <= eyeZoneEnd; y++) {
+        const bandLo = Math.max(minY, Math.floor(eyeRowF - fh * 0.09));
+        const bandHi = Math.min(maxY, Math.ceil(eyeRowF + fh * 0.09));
+        const innerX0 = Math.floor(faceCx - fw * 0.34);
+        const innerX1 = Math.ceil(faceCx + fw * 0.34);
+        for (let y = bandLo; y <= bandHi; y++) {
           let darkN = 0;
-          for (let x = minX; x <= maxX; x++) if (dark[y * W + x]) darkN++;
+          for (let x = innerX0; x <= innerX1; x++) if (dark[y * W + x]) darkN++;
           if (darkN > bestDark) {
             bestDark = darkN;
             eyeRow = y;
           }
         }
-        const eyeDetected = eyeRow > 0 && bestDark > (maxX - minX) * 0.1;
-        if (eyeDetected) {
-          // Le haut du crâne est plus haut que la peau visible (cheveux) :
-          // on estime le centre du visage à partir de la ligne des yeux.
-          const ryPx = Math.max(8, (maxY - minY) * 0.58);
-          cy = lerp(cy, (eyeRow + ryPx * 0.18) / H, 0.55);
-        }
-        const bw = clamp((maxX - minX) / W, 0.1, 0.55);
-        const bh = clamp((maxY - minY) / H, 0.14, 0.72);
+        const refined = bestDark >= Math.max(2, (innerX1 - innerX0) * 0.35);
+        const eyeYf = (refined ? eyeRow : eyeRowF) / H;
+
+        // Écart des yeux : les yeux sont écartés d'environ 34 % de la largeur
+        // du visage (un peu plus qu'un tiers de la largeur de peau mesurée).
+        const halfSep = (fw * 0.17) / W; // de chaque côté du centre
+        state.eyeY = eyeYf;
+        state.eyeSep = halfSep * 2;
+        state.eyeL = { x: faceCx / W - halfSep, y: eyeYf };
+        state.eyeR = { x: faceCx / W + halfSep, y: eyeYf };
+        state.mouthY = (minY + fh * 0.74) / H;
+        // Centre du visage : sous les yeux, comme un vrai repère facial.
+        const centerX = faceCx / W;
+        state.x = centerX;
+        state.y = (minY + fh * 0.55) / H;
+
+        const bw = clamp(fw / W, 0.1, 0.55);
+        const bh = clamp(fh / H, 0.14, 0.72);
         const first = !state.present;
         const k = first ? 1 : 0.45;
-        state.x = lerp(state.x, cx, k);
-        state.y = lerp(state.y, cy, k);
         state.rx = lerp(state.rx, clamp(bw * 0.56, 0.08, 0.3), first ? 1 : 0.3);
         state.ry = lerp(state.ry, clamp(bh * 0.56, 0.1, 0.42), first ? 1 : 0.3);
         state.roll = lerp(state.roll, clamp(((rMass - lMass) / (sum + 1)) * 0.8, -0.45, 0.45), 0.12);
-        state.eyeY = eyeDetected ? eyeRow / H : cy - state.ry * 0.12;
+        void k;
         state.confidence = clamp(winner.score * 1.3, 0, 1);
         state.present = true;
         state.lastSeen = now;
@@ -704,12 +798,20 @@
   function faceBox(frame) {
     const { w, h, face } = frame;
     const eyeNorm = typeof face.eyeY === 'number' ? face.eyeY : face.y - face.ry * 0.12;
+    // Milieu réel des deux yeux : c'est le point d'ancrage des lunettes et du
+    // masque. S'il n'est pas mesuré, on retombe sur le centre du visage.
+    const eyeMidX =
+      face.eyeL && face.eyeR ? ((face.eyeL.x + face.eyeR.x) / 2) * w : face.x * w;
+    const eyeSep = face.eyeL && face.eyeR ? Math.abs(face.eyeR.x - face.eyeL.x) * w : face.rx * w * 0.44;
     return {
       cx: face.x * w,
       cy: face.y * h,
       rx: face.rx * w,
       ry: face.ry * h,
       eyeY: eyeNorm * h,
+      eyeX: eyeMidX,
+      eyeSep,
+      mouthY: typeof face.mouthY === 'number' && face.mouthY > 0 ? face.mouthY * h : face.y * h + face.ry * h * 0.45,
       topY: (face.y - face.ry) * h,
     };
   }
@@ -757,9 +859,9 @@
       if (!face.present || face.confidence < 0.1) return;
       const b = faceBox(frame);
       drawMesh(c, getModel('glasses'), {
-        cx: b.cx,
+        cx: b.eyeX,
         cy: b.eyeY,
-        scale: b.rx * 0.62,
+        scale: Math.max(b.rx * 0.44, b.eyeSep * 1.75),
         rz: face.roll,
         ry: Math.sin(frame.t * 0.4) * 0.12,
         rx: -0.05,
@@ -818,9 +920,9 @@
       const b = faceBox(frame);
       const eyeW = b.rx * 0.42;
       const eyeH = b.rx * 0.2;
-      const sep = b.rx * 0.5;
+      const sep = b.eyeSep * 0.5;
       c.save();
-      c.translate(b.cx, b.eyeY);
+      c.translate(b.eyeX, b.eyeY);
       c.rotate(face.roll);
       for (const s of [-1, 1]) {
         const x = s * sep - eyeW / 2;
@@ -851,8 +953,8 @@
       if (!face.present) return;
       const b = faceBox(frame);
       drawMesh(c, getModel('visor'), {
-        cx: b.cx,
-        cy: b.eyeY + b.ry * 0.04,
+        cx: b.eyeX,
+        cy: b.eyeY + b.ry * 0.02,
         scale: b.rx * 0.94,
         rz: face.roll,
         ry: Math.sin(frame.t * 0.5) * 0.12,

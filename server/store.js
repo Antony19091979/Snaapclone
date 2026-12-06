@@ -176,8 +176,11 @@ class Store {
     const snapsBefore = this.snaps.length;
     this.snaps = this.snaps.filter((s) => {
       const allClosed = s.to.every((u) => s.closedBy && s.closedBy[u]);
+      // Destruction garantie : chaque destinataire a un délai d'ouverture
+      // dépassé → le média est supprimé du disque, pas seulement masqué.
+      const allTimedOut = s.to.every((u) => s.deadlineBy && s.deadlineBy[u] && s.deadlineBy[u] < now);
       const expired = s.createdAt + 30 * day < now;
-      if (allClosed || expired) {
+      if (allClosed || allTimedOut || expired) {
         if (s.mediaId) mediaToDelete.add(s.mediaId);
         return false;
       }

@@ -116,6 +116,10 @@
       randomizeSeed();
       generate();
     });
+    const improve = $('#studio-improve');
+    if (improve) improve.addEventListener('click', () => improvePrompt());
+    const undo = $('#studio-undo');
+    if (undo) undo.addEventListener('click', () => undoImprove());
     $('#studio-reseed').addEventListener('click', () => {
       randomizeSeed();
       startScene($('#studio-prompt').value, { animate: state.mode !== 'still' });
@@ -343,6 +347,62 @@
   }
 
   // Petit bandeau : ce que le moteur a compris du prompt
+  // « Améliorer mon prompt » : garde l'idée de l'utilisateur et ajoute ce qui
+  // manque pour que le moteur puisse la dessiner (sujet, décor, ambiance).
+  // C'est l'équivalent du bouton « améliorer » des grands générateurs, mais
+  // local : on n'envoie la phrase à personne.
+  const AMBIANCE = [
+    'lumière douce', 'au coucher du soleil', 'ciel étoilé', 'brume légère',
+    'couleurs chaudes', 'atmosphère onirique', 'fort contraste', 'palette pastel',
+  ];
+  // Mémorise le prompt d'avant « Améliorer » pour pouvoir annuler.
+  let previousPrompt = null;
+
+  function setUndoVisible(visible) {
+    const undo = $('#studio-undo');
+    if (undo) undo.hidden = !visible;
+  }
+
+  function undoImprove() {
+    const undo = $('#studio-undo');
+    if (!undo || !previousPrompt) return;
+    const input = $('#studio-prompt');
+    input.value = previousPrompt;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    previousPrompt = null;
+    setUndoVisible(false);
+    window.UI.toast('Prompt précédent rétabli.', 'ok');
+  }
+
+  function improvePrompt() {
+    const input = $('#studio-prompt');
+    const original = String(input.value || '').trim();
+    previousPrompt = original;
+    setUndoVisible(true);
+    if (!original) {
+      input.value = 'un chat sur une montagne enneigée avec la lune';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    const info = window.SnapGen ? window.SnapGen.analyzePrompt(original) : { objects: [] };
+    const hasSubject = (info.objects || []).some((o) => ['chat', 'chien', 'ours', 'lapin', 'dragon'].includes(o.id));
+    const hasScene = (info.objects || []).length > 0;
+    let next = original;
+    if (!hasScene) {
+      // Aucun objet reconnu : on ajoute un décor et un sujet typiques.
+      next += ', un paysage avec des montagnes';
+    }
+    if (!hasSubject && !/nuit|jour|lumière|soleil|lune/.test(original.toLowerCase())) {
+      const pick = AMBIANCE[Math.floor(Math.random() * AMBIANCE.length)];
+      next += ' — ' + pick;
+    }
+    // On coupe proprement si on dépasse la longueur du champ.
+    if (next.length > 180) next = next.slice(0, 177).trim() + '…';
+    input.value = next;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    window.UI.toast('Prompt enrichi : le moteur dessine ce qu’il connaît.', 'ok');
+  }
+
   function updateDetected(info) {
     const host = $('#studio-detected');
     if (!host) return;
@@ -355,10 +415,14 @@
         '<span class="studio-detected-hint">Ajoute un sujet : « un chat », « une montagne », « la lune »…</span>';
       return;
     }
+    const rels = (info && info.relations) || [];
     host.hidden = false;
     host.innerHTML =
       '<span class="studio-detected-tag is-style">Décor : ' + styleLabel + '</span>' +
       labels.map((l) => '<span class="studio-detected-tag is-obj">' + l + '</span>').join('') +
+      (rels.length
+        ? '<span class="studio-detected-hint is-rel">' + rels.map((r) => r.from + ' ' + r.rel + ' ' + r.to).join(' · ') + '</span>'
+        : '') +
       (paletteLabel ? '<span class="studio-detected-tag is-pal">' + paletteLabel + '</span>' : '');
   }
 

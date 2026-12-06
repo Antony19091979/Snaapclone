@@ -92,6 +92,13 @@
     watchId: 0,
     timer: 0,
     dpr: 1,
+    // Suivi en direct : dernier envoi, dernier mouvement, état du GPS
+    liveWanted: true, // case « Suivi en direct » cochée
+    liveActive: false, // un watchPosition tourne
+    lastPush: 0,
+    lastFix: null, // { lat, lon, at, accuracy }
+    gpsState: 'idle', // idle | requesting | ok | denied | unavailable
+    gpsMessage: '',
     // Incrémenté à chaque entrée/sortie de la vue : un enter() ancien ne doit
     // pas recadrer la carte si l'utilisateur a déjà bougé (recherche, clic).
     session: 0,
@@ -121,6 +128,23 @@
         draw();
       }
     });
+    // Le conteneur peut changer de taille sans « resize » (panneau replié,
+    // mise en page qui se stabilise) : on suit sa taille réelle.
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => {
+        if (!isVisible()) return;
+        const host = state.canvas && state.canvas.parentElement;
+        if (!host) return;
+        const rect = host.getBoundingClientRect();
+        if (Math.abs(rect.width - state.cssW) > 1 || Math.abs(rect.height - state.cssH) > 1) {
+          resize();
+          draw();
+        }
+      });
+      const host = state.canvas && state.canvas.parentElement;
+      if (host) ro.observe(host);
+      state.resizeObserver = ro;
+    }
     state.timer = setInterval(() => {
       if (isVisible()) draw();
     }, 1000);
@@ -230,6 +254,21 @@
     $('#map-zoom-in').addEventListener('click', () => setZoom(state.view.zoom + 0.6));
     $('#map-zoom-out').addEventListener('click', () => setZoom(state.view.zoom - 0.6));
     $('#map-ghost').addEventListener('change', onGhostChange);
+    const liveToggle = $('#map-live');
+    if (liveToggle) {
+      liveToggle.checked = state.liveWanted;
+      liveToggle.addEventListener('change', () => {
+        state.liveWanted = liveToggle.checked;
+        if (state.liveWanted) {
+          if (state.me) startLiveTracking();
+          else useBrowserLocation(true);
+        } else {
+          stopLiveTracking();
+          setGpsState('idle');
+          window.UI.toast('Suivi en direct coupé : ta position reste celle du dernier envoi.');
+        }
+      });
+    }
     $('#map-card-close').addEventListener('click', hideFriendCard);
     $('#map-card-chat').addEventListener('click', () => {
       if (!state.selected) return;
@@ -279,12 +318,18 @@
     const host = canvas.parentElement;
     if (!host) return;
     const rect = host.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return; // vue cachée
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     state.dpr = dpr;
-    canvas.width = Math.max(320, Math.round(rect.width * dpr));
-    canvas.height = Math.max(240, Math.round(rect.height * dpr));
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
+    // On dimensionne le canvas sur la taille RÉELLE du conteneur, et on fixe
+    // aussi sa taille CSS en pixels : sans ça, le canvas pouvait dépasser sa
+    // zone (décalage du dessin et zones mortes).
+    const width = Math.max(320, Math.round(rect.width * dpr));
+    const height = Math.max(240, Math.round(rect.height * dpr));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    canvas.style.width = Math.round(rect.width) + 'px';
+    canvas.style.height = Math.round(rect.height) + 'px';
   }
 
   function draw() {
@@ -464,6 +509,109 @@
   // ==================================================================
   // Position
   // ==================================================================
+  // Distance en mètres entre deux points (formule de haversine).
+  function distanceMeters(a, b) {
+    const R = 6371000;
+    const rad = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * rad;
+    const dLon = (b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
+    const x = dLat;
+    const y = dLon;
+    return R * Math.sqrt(x * x + y * y);
+  }
+
+  // Décide s'il faut envoyer la nouvelle position au serveur. On limite les
+  // écritures pour ne pas vider la batterie ni noyer le serveur : on envoie
+  // si l'on a bougé de plus de 25 m, ou toutes les 45 s au minimum.
+  function shouldPush(fix) {
+    if (!state.me) return true;
+    const moved = distanceMeters({ lat: state.me.lat, lon: state.me.lon }, fix);
+    if (moved > 25) return true;
+    return Date.now() - state.lastPush > 45000;
+  }
+
+  function setGpsState(kind, message) {
+    state.gpsState = kind;
+    state.gpsMessage = message || '';
+    renderGpsStatus();
+  }
+
+  function renderGpsStatus() {
+    const el = $('#map-gps');
+    if (!el) return;
+    const map = {
+      idle: { text: '', cls: '' },
+      requesting: { text: 'GPS : recherche de ta position…', cls: 'is-wait' },
+      ok: { text: 'GPS : position exacte', cls: 'is-on' },
+      denied: { text: 'GPS bloqué — cherche ta ville ou clique sur la carte.', cls: 'is-err' },
+      unavailable: { text: 'GPS indisponible — cherche ta ville ou clique sur la carte.', cls: 'is-err' },
+    };
+    const info = map[state.gpsState] || map.idle;
+    el.textContent = info.text;
+    el.className = 'map-gps ' + info.cls;
+    el.hidden = !info.text;
+  }
+
+  // Suivi continu : watchPosition met à jour la carte et prévient les amis.
+  function startLiveTracking() {
+    if (!navigator.geolocation) {
+      setGpsState('unavailable');
+      stopLiveTracking();
+      return;
+    }
+    if (state.liveActive) return;
+    state.liveActive = true;
+    setGpsState('requesting');
+    state.watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const { latitude, longitude, accuracy } = position.coords;
+        const fix = { lat: latitude, lon: longitude, accuracy };
+        state.lastFix = { ...fix, at: Date.now() };
+        setGpsState('ok');
+        // On ne remplace pas un emplacement choisi à la main par une position
+        // GPS si l'utilisateur n'a pas demandé le suivi.
+        if (!state.liveWanted) return;
+        const label = guessLabel(latitude, longitude);
+        const first = !state.me;
+        setMe(latitude, longitude, label, '', accuracy);
+        if (first) flyTo(latitude, longitude, 5.4);
+        if (!state.me || shouldPush(fix)) {
+          state.lastPush = Date.now();
+          void pushLocation({ quiet: true });
+        }
+      },
+      (error) => {
+        const denied = error && (error.code === 1 || /denied|refus|bloqu/i.test(error.message || ''));
+        // Un délai dépassé (code 3) est fréquent et passager : on garde la
+        // dernière position connue et on ne casse pas le suivi.
+        if (error && error.code === 3) {
+          if (!state.me) setGpsState('unavailable');
+          return;
+        }
+        if (denied) {
+          setGpsState('denied');
+          state.liveActive = false;
+          if (state.watchId) {
+            navigator.geolocation.clearWatch(state.watchId);
+            state.watchId = 0;
+          }
+          render();
+        } else if (!state.me) {
+          setGpsState('unavailable');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
+    );
+  }
+
+  function stopLiveTracking() {
+    if (state.watchId) {
+      navigator.geolocation && navigator.geolocation.clearWatch(state.watchId);
+      state.watchId = 0;
+    }
+    state.liveActive = false;
+  }
+
   function useBrowserLocation(showErrors) {
     if (!navigator.geolocation) {
       if (showErrors) {
@@ -482,25 +630,36 @@
         setMe(latitude, longitude, guessLabel(latitude, longitude), '', accuracy);
         flyTo(latitude, longitude, 5.4);
         saveLocation();
+        // Une fois l'autorisation accordée, on entretient la position en
+        // direct (l'utilisateur peut la refuser sans arrêter le partage).
+        if (state.liveWanted) startLiveTracking();
       },
       (error) => {
         state.placing = false;
-        if (!showErrors) return;
         const blocked = error && (error.code === 1 || /denied|bloqu/i.test(error.message || ''));
+        setGpsState(blocked ? 'denied' : 'unavailable');
+        if (!showErrors) return;
         window.UI.toast(
           blocked
             ? 'Position bloquée par le navigateur (aperçu intégré ou refus). Cherche ta ville ou clique directement sur la carte.'
             : 'Position introuvable. Cherche ta ville ou clique sur la carte.',
           'err'
         );
-        draw();
+        // Repli immédiat : on arme le placement au clic si rien n'est partagé.
+        if (!state.me) {
+          state.placing = true;
+          draw();
+        }
       },
-      { timeout: 8000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
     );
   }
 
   function applyManualPosition(lat, lon) {
     state.placing = false;
+    // Si l'utilisateur place sa position à la main, on s'arrête là : le GPS ne
+    // doit pas reprendre la main sans qu'il le demande.
+    if (state.gpsState === 'ok') setGpsState('idle');
     setMe(lat, lon, guessLabel(lat, lon), '');
     saveLocation();
   }
@@ -565,8 +724,9 @@
   // ==================================================================
   // Partage
   // ==================================================================
-  async function saveLocation() {
+  async function pushLocation(options) {
     if (!state.me) return;
+    const quiet = !!(options && options.quiet);
     try {
       const hours = Number($('#map-hours').value) || 8;
       await API.post('/api/location', {
@@ -579,12 +739,18 @@
         ghost: $('#map-ghost').checked,
       });
       state.me.expiresAt = Date.now() + hours * 3600 * 1000;
-      window.UI.toast('Position partagée avec tes amis ' + (hours === 1 ? 'pendant 1 heure' : 'pendant ' + hours + ' heures') + '.', 'ok');
+      if (!quiet) {
+        window.UI.toast('Position partagée avec tes amis ' + (hours === 1 ? 'pendant 1 heure' : 'pendant ' + hours + ' heures') + '.', 'ok');
+      }
       render();
-      await refresh();
+      if (!quiet) await refresh();
     } catch (error) {
-      window.UI.toast('Partage impossible : ' + error.message, 'err');
+      if (!quiet) window.UI.toast('Partage impossible : ' + error.message, 'err');
     }
+  }
+
+  function saveLocation() {
+    return pushLocation({ quiet: false });
   }
 
   async function toggleShare() {
@@ -595,11 +761,14 @@
     }
     // bouton principal : position du navigateur, avec repli manuel
     window.UI.toast('Recherche de ta position…');
+    if (state.liveWanted) startLiveTracking();
     useBrowserLocation(true);
   }
 
   async function stopSharing() {
     try {
+      stopLiveTracking();
+      setGpsState('idle');
       await API.del('/api/location');
       state.me = null;
       state.placing = true;
@@ -648,10 +817,21 @@
       state.friends = data.friends || [];
       if (data.me) {
         state.me = data.me;
+      } else if (state.me && state.me.pending) {
+        // envoi en cours : on ne clignote pas
+      } else if (state.me && !data.me) {
+        // Le partage a expiré côté serveur : on le dit clairement.
+        if (state.me.expiresAt && state.me.expiresAt < Date.now()) {
+          window.UI.toast('Ton partage a expiré : tes amis ne voient plus ta position.', 'err');
+          state.me = null;
+          setGpsState('idle');
+          render();
+        }
       }
-      // On garde l'état du bouton cohérent avec le serveur
+      // On garde l'état du bouton cohérent avec le serveur. On ne redessine
+      // pas ici : un refresh() en vol pouvait écraser le zoom demandé par
+      // l'utilisateur (recherche de ville, clic sur un ami).
       render();
-      draw();
     } catch (error) {
       void error;
     }
@@ -691,6 +871,8 @@
       $('#map-me-place').textContent = 'Position non partagée';
       $('#map-me-sub').textContent = 'Tes amis ne voient pas où tu es.';
     }
+
+    renderGpsStatus();
 
     // liste des amis
     const count = state.friends.length;
@@ -774,6 +956,8 @@
     }
     // La position locale est conservée pour les prochains affichages
     if (state.me) flyTo(state.me.lat, state.me.lon, Math.max(4.6, Math.min(6, state.view.zoom)));
+    // Reprend le suivi direct si le partage est actif
+    if (state.me && state.liveWanted && !state.liveActive) startLiveTracking();
   }
 
   window.MapView = {
@@ -783,6 +967,13 @@
     draw,
     state,
     PLACES,
+    pushLocation,
+    startLiveTracking,
+    stopLiveTracking,
+    // Appelé quand un ami partage ou arrête de partager : la carte se met à jour.
+    onRemoteLocation: () => {
+      refresh();
+    },
     stop: () => {
       if (state.timer) clearInterval(state.timer);
       state.timer = 0;

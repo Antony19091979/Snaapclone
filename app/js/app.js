@@ -18,7 +18,11 @@
     inbox: [],
     sendData: null, // dataURL du snap en attente d'envoi
     storyData: null,
-    viewer: { items: [], index: 0, timer: null, startedAt: 0, duration: 5, onClose: null },
+    viewer: {
+      items: [], index: 0, timer: null, startedAt: 0, duration: 5, onClose: null,
+      serverDeadline: 0, // destruction armée côté serveur
+      durationMs: 0,
+    },
     unreadTotal: 0,
     settingsDraft: {},
     typingTimer: null,
@@ -57,7 +61,7 @@
   }
 
   async function init() {
-    $('#auth-version').textContent = 'v1.4.0';
+    $('#auth-version').textContent = 'v1.5.0';
     bindAuth();
     bindFrameGuard();
     bindNavigation();
@@ -68,6 +72,7 @@
     bindSettings();
     bindOverlay();
     bindMap();
+    bindReadReceipts();
     bindStudio();
 
     API.onEvent(handleRealtime);
@@ -355,6 +360,7 @@
     // La carte ne se rafraîchit que lorsqu'elle est affichée
     if (window.MapView) {
       if (view === 'map') window.MapView.enter();
+      if (view === 'chats') refreshReadReceipts();
       if (window.MapView.state && window.MapView.state.timer) {
         clearInterval(window.MapView.state.timer);
         window.MapView.state.timer = setInterval(() => {
@@ -857,6 +863,7 @@
       UI.closeModals();
       UI.hideOverlayIfEmpty();
       UI.toast('Snap envoyé à ' + picked.length + ' ami' + (picked.length > 1 ? 's' : '') + ' ! 📸', 'ok');
+      setTimeout(() => refreshReadReceipts(), 600);
       resetCapture();
       await refreshStories(false);
     } catch (error) {
@@ -903,6 +910,65 @@
   // ====================================================================
   // Vue : Discussions
   // ====================================================================
+  // -------------------------------------------------------------------
+  // Reçus de lecture : pour chaque snap envoyé, on affiche qui l'a ouvert
+  // et quand. Mis à jour en direct grâce à l'événement « snap-opened ».
+  // -------------------------------------------------------------------
+  async function refreshReadReceipts() {
+    const host = $('#read-receipts-body');
+    if (!host || !API.state.token) return;
+    try {
+      const data = await API.get('/api/snaps/sent');
+      const list = (data.snaps || []).slice(0, 4);
+      if (!list.length) {
+        host.innerHTML = '<p class="read-receipts-empty">Aucun snap envoyé pour l\'instant.</p>';
+        return;
+      }
+      host.innerHTML = list
+        .map((snap) => {
+          const opened = snap.openedCount || 0;
+          const total = (snap.toUsers || []).length;
+          const names = (snap.toUsers || []).map((u) => UI.escapeHtml(u.displayName)).join(', ');
+          const state = total === 0 ? '' : opened >= total ? 'Tout lu' : opened ? opened + '/' + total + ' lu' : 'Pas encore ouvert';
+          const cls = opened >= total && total > 0 ? 'is-read' : opened ? 'is-partial' : 'is-sent';
+          const mine = snap.from === API.state.user.id;
+          void mine;
+          return (
+            '<div class="read-receipt" data-snap="' + UI.escapeHtml(snap.id) + '">' +
+            '<span class="read-receipt-dot ' + cls + '"></span>' +
+            '<span class="read-receipt-meta"><strong>' + names + '</strong>' +
+            '<small>' + timeAgoShort(snap.createdAt) + '</small></span>' +
+            '<span class="read-receipt-state ' + cls + '">' + state + '</span>' +
+            '</div>'
+          );
+        })
+        .join('');
+    } catch {
+      host.innerHTML = '';
+    }
+  }
+
+  function timeAgoShort(at) {
+    const s = Math.max(0, Math.round((Date.now() - at) / 1000));
+    if (s < 60) return "à l'instant";
+    const m = Math.round(s / 60);
+    if (m < 60) return 'il y a ' + m + ' min';
+    const h = Math.round(m / 60);
+    if (h < 24) return 'il y a ' + h + ' h';
+    return 'il y a ' + Math.round(h / 24) + ' j';
+  }
+
+  function bindReadReceipts() {
+    const toggle = $('#read-receipts-toggle');
+    const section = $('#read-receipts');
+    if (!toggle || !section) return;
+    toggle.addEventListener('click', () => {
+      const collapsed = section.classList.toggle('is-collapsed');
+      toggle.textContent = collapsed ? 'Déplier' : 'Replier';
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+    });
+  }
+
   function bindChatView() {
     $('#chat-search').addEventListener('input', renderChatList);
     $('#chat-form').addEventListener('submit', sendMessage);
@@ -1154,6 +1220,20 @@
       refreshFriends();
       return;
     }
+    if (payload.type === 'snap-opened') {
+      // Reçu de lecture en direct : l'expéditeur voit l'ouverture aussitôt.
+      if (payload.byName) UI.toast('👀 ' + payload.byName + ' a ouvert ton snap', 'ok');
+      refreshReadReceipts();
+      return;
+    }
+    if (payload.type === 'location-updated') {
+      // Un ami vient de partager, de bouger ou d'arrêter : la carte se met à
+      // jour toute seule (sans recharger la page).
+      if (window.MapView && payload.from !== API.state.user.id) {
+        window.MapView.onRemoteLocation();
+      }
+      return;
+    }
     if (payload.type === 'hello') {
       // rien à faire, simple confirmation
     }
@@ -1342,6 +1422,10 @@
     img.hidden = true;
     replay.hidden = true;
     actions.hidden = true;
+    state.viewer.durationMs = 0;
+    state.viewer.serverDeadline = 0;
+    const badge = $('#snap-countdown');
+    if (badge) badge.hidden = true;
 
     const mediaUrl = API.mediaUrl(item.mediaUrl || item.mediaId ? item.mediaUrl || '/api/media/' + item.mediaId : '');
     const isVideo = (item.kind === 'video') || /\.(webm|mp4|ogg)$/i.test(item.mediaUrl || '');
@@ -1379,13 +1463,32 @@
     if (item.userId) {
       API.post('/api/stories/' + item.id + '/view').catch(() => {});
     } else if (item.id && item.to) {
-      API.post('/api/snaps/' + item.id + '/open').catch(() => {});
+      API.post('/api/snaps/' + item.id + '/open')
+        .then((res) => {
+          // Le serveur a armé la destruction : on s'aligne sur son minuteur.
+          if (res && typeof res.remainingMs === 'number' && res.remainingMs > 0) {
+            state.viewer.serverDeadline = Date.now() + res.remainingMs;
+            state.viewer.startedAt = Date.now();
+            state.viewer.duration = Math.max(900, res.remainingMs);
+          }
+        })
+        .catch(() => {});
     }
 
     const tick = () => {
       if (state.viewer.paused) return;
+      // Durée réelle : celle du serveur s'il a armé la destruction.
+      const total = state.viewer.durationMs || duration * 1000;
       const elapsed = Date.now() - state.viewer.startedAt;
-      const ratio = Math.min(1, elapsed / duration);
+      const ratio = Math.min(1, elapsed / total);
+      // Compte à rebours visible : « 4 s » avant disparition.
+      const left = Math.max(0, Math.ceil((total - elapsed) / 1000));
+      const badge = $('#snap-countdown');
+      if (badge && item.to) {
+        badge.hidden = false;
+        badge.textContent = left + ' s';
+        badge.classList.toggle('is-soon', left <= 2);
+      }
       if (progress) progress.style.width = ratio * 100 + '%';
       if (ratio >= 1) {
         clearInterval(state.viewer.timer);

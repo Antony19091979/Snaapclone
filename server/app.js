@@ -234,7 +234,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
   api['GET /api/status'] = async () => ({
     ok: true,
     name: 'Snaap',
-    version: '1.4.0',
+    version: '1.5.0',
     clock: Date.now(),
   });
 
@@ -355,7 +355,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
     loc.expiresAt = now + hours * 3600 * 1000;
     loc.ghost = ctx.body.ghost === true;
     store.persist('locations');
-    broadcast(user.id, { type: 'location-updated', at: now });
+    broadcastLocation(user.id, { ghost: !!loc.ghost, share: true });
     return { location: publicLocation(loc) };
   };
 
@@ -388,7 +388,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
     const { user } = requireUser(ctx.req, ctx.url);
     store.locations = store.locations.filter((l) => l.userId !== user.id);
     store.persist('locations');
-    broadcast(user.id, { type: 'location-updated', at: Date.now() });
+    broadcastLocation(user.id, { share: false });
     return { ok: true };
   };
 
@@ -627,9 +627,14 @@ function createApp({ dataDir, appDir, log = () => {} }) {
 
   api['GET /api/snaps/inbox'] = async (ctx) => {
     const { user } = requireUser(ctx.req, ctx.url);
+    const now = Date.now();
     const snaps = store.snaps
       .filter((s) => s.to.includes(user.id))
       .filter((s) => !s.closedBy[user.id])
+      // Un snap dont le délai d'ouverture est écoulé est détruit : il ne doit
+      // plus être livré, même si le client n'a pas appelé /close (crash,
+      // fermeture de l'app, coupure réseau).
+      .filter((s) => !s.deadlineBy || !s.deadlineBy[user.id] || s.deadlineBy[user.id] > now)
       .sort((a, b) => b.createdAt - a.createdAt)
       .map((s) => ({
         ...snapForUser(s, user.id),
@@ -660,9 +665,28 @@ function createApp({ dataDir, appDir, log = () => {} }) {
     if (!store.snapVisible(snap, user.id)) throw new ApiError(404, 'Snap introuvable.');
     if (snap.to.includes(user.id)) {
       snap.openedBy[user.id] = snap.openedBy[user.id] || Date.now();
+      // Le minuteur démarre à l'OUVERTURE, côté serveur : même si l'on ferme
+      // l'application brutalement, le snap expire tout seul après la durée.
+      // C'est ce qui rend l'éphémère réellement fiable (Snapchat ne le fait
+      // que côté client).
+      if (!snap.deadlineBy) snap.deadlineBy = {};
+      if (!snap.deadlineBy[user.id]) {
+        const duration = Math.min(10, Math.max(1, Number(snap.duration) || 5));
+        snap.deadlineBy[user.id] = Date.now() + duration * 1000 + 1200;
+      }
       store.persist('snaps');
+      broadcast(snap.from, {
+        type: 'snap-opened',
+        snapId: snap.id,
+        by: user.id,
+        byName: publicUser(user).displayName,
+      });
     }
-    return { snap: snapForUser(snap, user.id) };
+    return {
+      snap: snapForUser(snap, user.id),
+      // temps restant avant destruction côté serveur (ms)
+      remainingMs: Math.max(0, (snap.deadlineBy[user.id] || 0) - Date.now()),
+    };
   };
 
   api['POST /api/snaps/:id/close'] = async (ctx) => {
@@ -686,6 +710,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
     const messages = store.messagesBetween(user.id, friend.id);
     const pending = store.snaps
       .filter((s) => s.from === friend.id && s.to.includes(user.id) && !s.closedBy[user.id])
+      .filter((s) => !s.deadlineBy || !s.deadlineBy[user.id] || s.deadlineBy[user.id] > Date.now())
       .sort((a, b) => a.createdAt - b.createdAt)
       .map((s) => snapForUser(s, user.id));
     let marked = false;
@@ -774,6 +799,14 @@ function createApp({ dataDir, appDir, log = () => {} }) {
         /* socket fermé */
       }
     }
+  }
+
+  // Prévient les amis (et soi-même sur les autres appareils) qu'une position
+  // a bougé : leur carte se met à jour sans attendre un rafraîchissement.
+  function broadcastLocation(userId, extra) {
+    const payload = { type: 'location-updated', from: userId, at: Date.now(), ...(extra || {}) };
+    broadcast(userId, payload);
+    for (const id of store.friendIds(userId)) broadcast(id, payload);
   }
 
   function attachWebSocket(ws, token) {

@@ -403,9 +403,14 @@
               </div>
             </div>
             <label class="map-switch">
+              <input type="checkbox" id="map-live" checked />
+              <span>Suivi en direct <small>— ma position se met à jour toute seule</small></span>
+            </label>
+            <label class="map-switch">
               <input type="checkbox" id="map-ghost" />
               <span>Mode fantôme (invisible)</span>
             </label>
+            <p class="map-gps" id="map-gps" hidden></p>
             <div class="map-duration">
               <label for="map-hours">Durée du partage</label>
               <select id="map-hours">
@@ -479,6 +484,17 @@
                 </button>
               </div>
               <div class="studio-suggest" id="studio-suggest"></div>
+              <div class="studio-prompt-tools">
+                <button class="btn btn-ghost btn-sm" id="studio-improve" title="Compléter le prompt avec ce que le moteur sait dessiner">
+                  <svg class="ico" width="15" height="15"><use href="#ico-spark"/></svg>
+                  <span>Améliorer mon prompt</span>
+                </button>
+                <button class="btn btn-ghost btn-sm studio-undo" id="studio-undo" hidden title="Revenir au prompt précédent">
+                  <svg class="ico" width="15" height="15"><use href="#ico-replay"/></svg>
+                  <span>Annuler</span>
+                </button>
+                <span class="studio-prompt-hint" id="studio-prompt-hint"></span>
+              </div>
               <div class="studio-detected" id="studio-detected" hidden></div>
 
               <div class="studio-options">
@@ -618,6 +634,14 @@
               <svg class="ico" width="20" height="20"><use href="#ico-plus"/></svg>
             </button>
           </header>
+          <!-- Reçus de lecture : ce que Snapchat ne montre que par discussion -->
+          <section class="read-receipts" id="read-receipts">
+            <header class="read-receipts-head">
+              <span class="read-receipts-title">Mes derniers snaps</span>
+              <button class="read-receipts-toggle" id="read-receipts-toggle" aria-expanded="true">Replier</button>
+            </header>
+            <div class="read-receipts-body" id="read-receipts-body"></div>
+          </section>
           <div class="search-box">
             <input type="search" id="chat-search" placeholder="Rechercher un ami…" />
           </div>
@@ -728,6 +752,7 @@
           <strong id="snap-author-name">—</strong>
           <span id="snap-author-sub">—</span>
         </div>
+        <span class="snap-countdown" id="snap-countdown" hidden></span>
         <button class="icon-btn light" id="snap-close" aria-label="Fermer">
           <svg class="ico" width="18" height="18"><use href="#ico-close"/></svg>
         </button>

@@ -1177,15 +1177,274 @@
   // pour être reconnaissables (un chat sur des rubans fluo devient illisible).
   const SUBJECTS = new Set(['chat', 'chien', 'ours', 'lapin', 'dragon']);
 
+
+  // ------------------------------------------------------------------
+  // Mise en page : le PROMPT décide où va chaque objet.
+  // Chaque objet est dessiné autour de (0,0) et mis à l'échelle : on peut
+  // donc le placer librement. Les relations écrites (« un chat SUR une
+  // montagne », « un château DERRIÈRE les arbres », « à droite », « à
+  // gauche », « devant », « près de ») et les positions absolues
+  // (« dans le ciel », « au bord de l'eau ») sont lues dans la phrase.
+  // ------------------------------------------------------------------
+  const PREPOSITIONS = [
+    { re: /\b(sur|au-dessus d[eu]|par-dessus|dessus|au sommet d[eu]|sur le haut d[eu])\b/g, kind: 'on' },
+    { re: /\b(sous|en dessous d[eu]|dessous|au pied d[eu])\b/g, kind: 'under' },
+    { re: /\b(devant|face à|en face d[eu])\b/g, kind: 'front' },
+    { re: /\b(derrière|derriere|au fond|en arrière)\b/g, kind: 'behind' },
+    { re: /\b(à droite d[eu]|a droite d[eu]|sur la droite)\b/g, kind: 'right' },
+    { re: /\b(à gauche d[eu]|a gauche d[eu]|sur la gauche)\b/g, kind: 'left' },
+    { re: /\b(près d[eu]|pres d[eu]|à côté d[eu]|a cote d[eu]|au bord d[eu]|contre)\b/g, kind: 'near' },
+    { re: /\b(dans|à l'intérieur d[eu]|au milieu d[eu]|parmi)\b/g, kind: 'in' },
+    { re: /\b(avec|et|puis|accompagn\w* d[eu])\b/g, kind: 'and' },
+  ];
+
+  // Taille relative d'un objet dans la scène (1 = sujet principal).
+  const SCALES = {
+    lune: 1.35, soleil: 1.35, etoiles: 1.6, nuages: 1.4, oiseaux: 1.5, avion: 1.4,
+    montgolfiere: 1.5, montagne: 1.45, arbre: 1.3, palmier: 1.3, chateau: 1.15,
+    maison: 1.1, phare: 1.1, fleurs: 1.4, ville: 1.3, bateau: 1.15, poisson: 1.4,
+    plage: 1.7, coeur: 1.3, chat: 1.0, chien: 1.0, ours: 1.05, lapin: 0.95, dragon: 1.1,
+  };
+  // Hauteur normalisée du point d'ancrage (0 = haut, 1 = bas) selon la zone.
+  const ZONE_Y = { sky: 0.28, ground: 0.74, water: 0.7, any: 0.6 };
+
+  function isSkyClutter(id) {
+    return id === 'etoiles' || id === 'nuages' || id === 'oiseaux';
+  }
+
+  // Découpe le prompt en « morceaux » de texte, un par objet détecté.
+  function segments(prompt, objects) {
+    const p = String(prompt || '');
+    const low = p.toLowerCase();
+    const marks = (objects || []).map((o) => {
+      const kw = OBJECTS[o.id] && OBJECTS[o.id].keywords ? OBJECTS[o.id].keywords : [o.id];
+      let best = { at: -1, len: 0 };
+      for (const k of kw) {
+        const at = low.indexOf(k);
+        if (at >= 0 && (best.at === -1 || at < best.at)) best = { at, len: k.length };
+      }
+      return { id: o.id, at: best.at, end: best.at + best.len };
+    }).filter((m) => m.at >= 0).sort((a, b) => a.at - b.at);
+    if (!marks.length) return [];
+    // Le texte entre deux objets est le lien « A <lien> B » : c'est A qui est
+    // placé par rapport à B. On le range donc sous l'objet A, avec B comme
+    // référence.
+    const parts = [];
+    for (let i = 1; i < marks.length; i++) {
+      parts.push({
+        id: marks[i - 1].id,
+        relation: low.slice(marks[i - 1].end, marks[i].at).trim(),
+        ref: marks[i].id,
+      });
+    }
+    // Ce qui suit le dernier objet le qualifie lui aussi (« une plage avec
+    // des palmiers », « un phare au bord de la mer la nuit »).
+    const last = marks[marks.length - 1];
+    const tail = low.slice(last.end).trim();
+    if (tail) parts.push({ id: last.id, relation: tail, ref: null });
+    return parts;
+  }
+
+  function relationKind(text) {
+    const t = ' ' + String(text || '') + ' ';
+    for (const p of PREPOSITIONS) {
+      p.re.lastIndex = 0;
+      if (p.re.test(t)) return p.kind;
+    }
+    return '';
+  }
+
+  function xForWord(text) {
+    const t = ' ' + String(text || '') + ' ';
+    if (/\b(à droite|a droite|droite)\b/.test(t)) return 0.72;
+    if (/\b(à gauche|a gauche|gauche)\b/.test(t)) return 0.28;
+    if (/\b(dans le fond|loin|à l'horizon|a l'horizon)\b/.test(t)) return 0.5;
+    return null;
+  }
+
+
+  // ------------------------------------------------------------------
+  // Placement au pixel : chaque objet est dessiné dans un calque, sa boîte
+  // réelle est mesurée, puis il est posé à l'endroit voulu. C'est ce qui
+  // permet de dire « le chat SUR la montagne » et de le voir vraiment posé
+  // sur le sommet, au lieu de flotter à côté.
+  // ------------------------------------------------------------------
+  const spriteCache = new Map();
+
+  function spriteOf(id, w, h, t, scene) {
+    const obj = OBJECTS[id];
+    if (!obj) return null;
+    const key = id + '|' + w + 'x' + h;
+    let sprite = spriteCache.get(key);
+    if (!sprite) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const cx = c.getContext('2d', { willReadFrequently: true });
+      obj.draw(cx, w, h, 0, scene);
+      const data = cx.getImageData(0, 0, w, h).data;
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y += 2) {
+        for (let x = 0; x < w; x += 2) {
+          if (data[(y * w + x) * 4 + 3] > 10) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < 0) return null;
+      sprite = { canvas: c, x: minX, y: minY, w: Math.max(2, maxX - minX), h: Math.max(2, maxY - minY) };
+      spriteCache.set(key, sprite);
+    }
+    return sprite;
+  }
+
+  // Hauteur visée (fraction de l'image) pour chaque objet, pour une scène
+  // cohérente : le sujet est grand, la lune petite, la montagne large.
+  const HEIGHT = {
+    lune: 0.15, soleil: 0.16, etoiles: 0.9, nuages: 0.18, oiseaux: 0.15, avion: 0.13,
+    montgolfiere: 0.22, montagne: 0.46, arbre: 0.40, palmier: 0.38, chateau: 0.30,
+    maison: 0.24, phare: 0.32, fleurs: 0.14, ville: 0.28, bateau: 0.15, poisson: 0.13,
+    plage: 0.34, coeur: 0.08, chat: 0.30, chien: 0.30, ours: 0.32, lapin: 0.28, dragon: 0.34,
+  };
+
+  function drawPlaced(ctx, item, w, h, t, scene) {
+    const sprite = spriteOf(item.id, w, h, t, scene);
+    if (!sprite) return null;
+    const targetH = (HEIGHT[item.id] || 0.28) * h * (item.scale || 1);
+    const k = targetH / sprite.h;
+    const drawW = sprite.w * k;
+    const drawH = sprite.h * k;
+    const cx = item.x * w;
+    // ground/water: le bas de l'objet touche la ligne ; sky: centré
+    const bottom = item.y * h;
+    const dx = cx - drawW / 2;
+    const dy = item.zone === 'sky' ? bottom - drawH / 2 : bottom - drawH;
+    ctx.drawImage(sprite.canvas, sprite.x, sprite.y, sprite.w, sprite.h, dx, dy, drawW, drawH);
+    return { left: dx, right: dx + drawW, top: dy, bottom: dy + drawH, cx, cy: dy + drawH / 2, h: drawH };
+  }
+
+  // Calcule la liste d'objets à dessiner, avec position, échelle et flèche.
+  function compose(prompt, w, h, objects) {
+    const items = [];
+    const segs = segments(prompt, objects);
+    const byId = new Map();
+    for (const item of objects || []) if (!byId.has(item.id)) byId.set(item.id, item);
+
+    // Ordonne : d'abord les décors, les sujets devant.
+    const ordered = (objects || []).slice().sort((a, b) => {
+      const sa = SUBJECTS.has(a.id) ? 1 : 0;
+      const sb = SUBJECTS.has(b.id) ? 1 : 0;
+      return sa - sb;
+    });
+
+    // On pré-calcule les positions de référence (objets du décor) pour que les
+    // relations s'appliquent dans n'importe quel ordre.
+    const placed = [];
+    // On garde au plus 4 objets, mais les sujets passent en priorité : sans
+    // ça, « un chat sur une montagne enneigée avec la lune » pouvait perdre
+    // le chat au profit d'un décor secondaire.
+    const list = ordered
+      .filter((o) => SUBJECTS.has(o.id))
+      .slice(0, 2)
+      .concat(ordered.filter((o) => !SUBJECTS.has(o.id)).slice(0, 3))
+      .slice(0, 4);
+    // Premier passage : ancre de base de chaque objet.
+    const anchors = new Map();
+    for (const obj of list) {
+      let x = xForWord(prompt);
+      if (x === null) {
+        if (obj.zone === 'sky') x = isSkyClutter(obj.id) ? 0.5 : 0.68;
+        else x = 0.5;
+      }
+      anchors.set(obj.id, { x, y: ZONE_Y[obj.zone] || ZONE_Y.any, scale: SCALES[obj.id] || 1.2 });
+    }
+
+    list.forEach((obj, index) => {
+      const seg = segs.find((s) => s.id === obj.id) || { relation: '' };
+      const rel = relationKind(seg.relation);
+      const ref = seg.ref ? anchors.get(seg.ref) : null;
+      const wordX = xForWord(prompt);
+      let x = wordX;
+      let y = null;
+      let scale = SCALES[obj.id] || 1.2;
+
+      // Ancre par défaut selon la zone de l'objet.
+      if (x === null) {
+        if (obj.zone === 'sky') x = isSkyClutter(obj.id) ? 0.5 : 0.68;
+        else x = 0.5;
+      }
+      y = ZONE_Y[obj.zone] || ZONE_Y.any;
+
+      // Relations : l'objet est placé par rapport à celui qu'il qualifie.
+      if (ref && rel) {
+        if (rel === 'on') {
+          // Pose l'objet sur le sommet du précédent.
+          y = ref.y - (ref.zone === 'sky' ? 0.06 : 0.22);
+          x = ref.x + (obj.id === 'montgolfiere' ? 0.12 : 0);
+        } else if (rel === 'under') {
+          y = ref.y + 0.14;
+        } else if (rel === 'front') {
+          y = Math.max(ref.y, 0.62);
+          scale *= 1.08;
+        } else if (rel === 'behind') {
+          y = ref.y - 0.1;
+          scale *= 0.88;
+        } else if (rel === 'right') {
+          x = Math.min(0.82, ref.x + 0.26);
+          y = ref.y;
+        } else if (rel === 'left') {
+          x = Math.max(0.18, ref.x - 0.26);
+          y = ref.y;
+        } else if (rel === 'near') {
+          x = Math.min(0.8, ref.x + 0.2);
+          y = ref.y + 0.02;
+          scale *= 0.9;
+        } else if (rel === 'in') {
+          x = ref.x;
+          y = ref.y - 0.02;
+          scale *= 0.8;
+        } else if (rel === 'and') {
+          // Deux personnages côte à côte
+          x = ref.x + (index % 2 === 0 ? 0.22 : -0.22);
+          y = ref.y;
+        }
+      }
+
+      // Plusieurs objets de ciel : on les étale pour ne pas les empiler.
+      if (obj.zone === 'sky' && !rel) {
+        const skyCount = placed.filter((p) => p.zone === 'sky').length;
+        if (skyCount === 0) x = 0.68;
+        else if (skyCount === 1) x = 0.26;
+        else x = 0.5;
+      }
+      // Sol et ciel ensemble : le sol reste bas, le ciel reste haut.
+      if (obj.zone === 'ground' && y < 0.55) y = 0.74;
+      if (obj.zone === 'sky' && y > 0.45) y = 0.26;
+      // Deux décors au sol ne se chevauchent pas : décalage latéral doux.
+      const sameZone = placed.filter((p) => p.zone === obj.zone && p.zone !== 'sky');
+      if (sameZone.length && Math.abs(sameZone[0].x - x) < 0.12) {
+        x = clamp(sameZone[0].x + (sameZone[0].x > 0.5 ? -0.22 : 0.22), 0.14, 0.86);
+      }
+
+      placed.push({ id: obj.id, x: clamp(x, 0.12, 0.88), y: clamp(y, 0.14, 0.86), scale, zone: obj.zone, rel, refId: seg.ref || null, index });
+      items.push(placed[placed.length - 1]);
+    });
+
+    return items;
+  }
+
   function drawAll(ctx, w, h, t, objects, scene) {
     if (!objects || !objects.length) return;
     const style = (scene && (scene.style || (scene.info && scene.info.style))) || 'nebuleuse';
     const layer = LAYER_OF_STYLE[style] || 'any';
-    // au plus 3 objets
-    const list = objects.slice(0, 3);
-    const hasSubject = list.some((o) => SUBJECTS.has(o.id));
+    const prompt = (scene && scene.info && scene.info.prompt) || (scene && scene.prompt) || '';
+    const items = compose(prompt, w, h, objects);
+    const hasSubject = items.some((o) => SUBJECTS.has(o.id));
 
-    // Le sujet est dessiné sur un fond radouci : voile sombre + halo clair
+    // Fond calme quand il y a un personnage : voile + halo + sol.
     if (hasSubject) {
       ctx.save();
       ctx.fillStyle = 'rgba(8, 10, 16, 0.55)';
@@ -1195,7 +1454,6 @@
       g.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
-      // sol doux pour poser le personnage
       const ground = ctx.createLinearGradient(0, h * 0.74, 0, h);
       ground.addColorStop(0, 'rgba(255,255,255,0.05)');
       ground.addColorStop(1, 'rgba(0,0,0,0.28)');
@@ -1204,24 +1462,81 @@
       ctx.restore();
     }
 
-    for (const item of list) {
-      const obj = OBJECTS[item.id];
-      if (!obj) continue;
-      ctx.save();
-      // Un objet « sol » dans un décor de ciel se pose en bas de l'image
-      if (item.zone === 'ground' && layer === 'sky') {
-        ctx.translate(0, h * 0.02);
+    // On dessine du fond vers l'avant, en mémorisant les boîtes réelles pour
+    // que les relations (« sur », « devant ») utilisent les vrais pixels.
+    const boxes = new Map();
+    const ordered = items.slice().sort((a, b) => {
+      const sa = SUBJECTS.has(a.id) ? 1 : 0;
+      const sb = SUBJECTS.has(b.id) ? 1 : 0;
+      if (sa !== sb) return sa - sb;
+      return (a.y || 0) - (b.y || 0);
+    });
+    for (const item of ordered) {
+      // Tout objet doit tenir dans le cadre : si sa hauteur visée dépasse le
+      // bas de l'image, on le remonte.
+      const myH = (HEIGHT[item.id] || 0.28) * (item.scale || 1);
+      item.y = Math.min(item.y, 1 - 0.01);
+      if (item.zone !== 'sky') item.y = Math.min(item.y, 1.0);
+      // Objet posé « sur » un autre : on calcule la position depuis sa boîte.
+      const rel = item.rel;
+      const refBox = item.refId ? boxes.get(item.refId) : null;
+      if (refBox && rel === 'on') {
+        item.x = (refBox.left + refBox.right) / 2 / w;
+        // On pose sur le haut de la référence, mais pas tout en haut de
+        // l'image : le sujet doit rester entier dans le cadre.
+        const myH = (HEIGHT[item.id] || 0.28) * (item.scale || 1) * 0.9;
+        const wanted = refBox.top / h + 0.02;
+        item.y = Math.max(wanted, myH + 0.03);
+        item.zone = 'ground';
+      } else if (refBox && rel === 'under') {
+        item.x = (refBox.left + refBox.right) / 2 / w;
+        item.y = refBox.bottom / h + 0.03;
+      } else if (refBox && rel === 'front') {
+        // « devant » = au premier plan : on centre horizontalement sous la
+        // référence et on pose les pieds au sol.
+        item.x = (refBox.left + refBox.right) / 2 / w;
+        item.y = 0.94;
+        item.zone = 'ground';
+      } else if (refBox && rel === 'behind') {
+        item.x = (refBox.left + refBox.right) / 2 / w;
+        item.y = refBox.bottom / h;
+        item.scale = (item.scale || 1) * 0.82;
+      } else if (refBox && rel === 'right') {
+        item.x = Math.min(0.84, refBox.right / w + 0.08);
+        item.y = refBox.bottom / h;
+      } else if (refBox && rel === 'left') {
+        item.x = Math.max(0.16, refBox.left / w - 0.08);
+        item.y = refBox.bottom / h;
+      } else if (refBox && rel === 'near') {
+        item.x = Math.min(0.84, refBox.right / w + 0.04);
+        item.y = refBox.bottom / h;
       }
-      // Les sujets sont un peu agrandis et centrés verticalement
-      if (SUBJECTS.has(item.id)) {
-        const scale = 1.12;
-        ctx.translate(w / 2, h * 0.5);
-        ctx.scale(scale, scale);
-        ctx.translate(-w / 2, -h * 0.5 + h * 0.02);
-      }
-      obj.draw(ctx, w, h, t, scene);
-      ctx.restore();
+      const box = drawPlaced(ctx, item, w, h, t, scene);
+      if (box) boxes.set(item.id, box);
     }
+  }
+  // Relations lisibles, pour le bandeau « ce que le moteur a compris ».
+  const REL_LABELS = {
+    on: 'sur', under: 'sous', front: 'devant', behind: 'derrière',
+    right: 'à droite de', left: 'à gauche de', near: 'près de', in: 'dans',
+    and: 'avec',
+  };
+  function relations(prompt) {
+    const objs = detect(prompt);
+    const segs = segments(prompt, objs);
+    const names = labels(objs);
+    const nameOf = (id) => {
+      const i = objs.findIndex((o) => o.id === id);
+      return i >= 0 ? names[i] : id;
+    };
+    const out = [];
+    for (const seg of segs) {
+      const kind = relationKind(seg.relation);
+      if (!kind || !seg.ref) continue;
+      if (kind === 'and') continue;
+      out.push({ from: nameOf(seg.id), rel: REL_LABELS[kind] || kind, to: nameOf(seg.ref) });
+    }
+    return out;
   }
 
   // Texte de description lisible de ce qui a été reconnu
@@ -1240,7 +1555,10 @@
     OBJECTS,
     detect,
     drawAll,
+    compose,
+    relations,
     labels,
     LAYER_OF_STYLE,
+    SCALES,
   };
 })();

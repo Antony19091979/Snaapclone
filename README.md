@@ -7,38 +7,68 @@ Prends un snap, publie une story, discute — et tout disparaît, comme il se do
 
 ## Télécharger
 
-**[⬇️ Télécharger Snaap 1.4.0 pour Windows 11](../../releases/latest)**
+**[⬇️ Télécharger Snaap 1.5.0 pour Windows 11](../../releases/latest)**
 
 Choisis ensuite :
 
 | Fichier | Pour qui ? |
 | --- | --- |
-| `Snaap-Setup-1.4.0.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
-| `Snaap-Portable-1.4.0.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
+| `Snaap-Setup-1.5.0.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
+| `Snaap-Portable-1.5.0.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
 
 > ⚠️ L'application n'est pas signée par un certificat commercial. Au premier lancement, Windows 11 affiche « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 **Le fichier n'est pas téléchargeable depuis ton poste ?** Double-clique sur
 [`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
-il construit `Snaap-Portable-1.4.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
+il construit `Snaap-Portable-1.5.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
 
-**Version 1.4.0 — empreintes SHA-256** :
+**Version 1.5.0 — empreintes SHA-256** :
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.4.0.exe` | 110 867 701 o | `4d742fea…49a547` |
-| `Snaap-Setup-1.4.0.exe` | 121 825 365 o | `5b1e60bf…ae0ac8` |
+| `Snaap-Portable-1.5.0.exe` | *publiée avec la release* | *publiée avec la release* |
+| `Snaap-Setup-1.5.0.exe` | *publiée avec la release* | *publiée avec la release* |
 
 ```powershell
-Get-FileHash .\Snaap-Portable-1.4.0.exe -Algorithm SHA256
+Get-FileHash .\Snaap-Portable-1.5.0.exe -Algorithm SHA256
 ```
+
+> Les binaires de la 1.5.0 sont produits par la CI à chaque tag : les tailles et
+> empreintes exactes apparaissent dans les notes de la release GitHub.
+
+## Nouveautés de la 1.5.0
+
+- ⏳ **Snaps à destruction garantie côté serveur** — le délai d'affichage est
+  désormais armé par le **serveur** au moment de l'ouverture, pas seulement par
+  le navigateur. Fermer la fenêtre, couper le Wi‑Fi, tuer l'application ou
+  éteindre le PC pendant la lecture **n'y change rien** : à l'échéance, le snap
+  et son média sont supprimés du disque par le serveur, et il disparaît de la
+  boîte de réception. Snapchat s'appuie sur le client ; Snaap ne le peut pas.
+- 👀 **Tableau de reçus de lecture en direct** — une carte **Reçus de lecture**
+  dans l'onglet Discussions liste **tous** tes snaps envoyés et leur état
+  (envoyé, ouvert, tout lu), mis à jour instantanément quand l'ami ouvre, avec
+  une notification « 👀 … a ouvert ton snap ». Snapchat n'affiche ces
+  informations qu'à l'intérieur de chaque conversation.
+- 🪄 **Studio IA plus fidèle** — l'analyse du prompt détecte maintenant les
+  **relations entre objets** (« un chat **sur** des montagnes », « un château
+  **derrière** des arbres ») et place chaque élément au bon endroit, avec un
+  bouton **« Améliorer mon prompt »** qui réécrit une demande courte en prompt
+  détaillé à la façon des grands assistants.
+- 🗺️ **Carte** — recherche de ville qui **zoome vraiment** sur la ville trouvée,
+  redimensionnement fiable du plan et zoom stable pendant les rafraîchissements
+  de position.
+- 📍 **Localisation en temps réel corrigée** — suivi GPS continu, position mise
+  à jour chez les amis **sans recharger** (vérifié sur deux comptes), et le
+  statut ne se coupe plus après un déplacement.
+- 🎯 **Filtres et AR mieux alignés** — les accessoires se posent au centre exact
+  du visage détecté.
 
 ## Fonctionnalités
 
 - 📸 **Snaps** — aperçu webcam **affiché en direct** dès l'activation, minuteur, flash, légende, durée d'affichage de 3 à 10 s. Le snap s'efface pour toujours une fois ouvert.
 - 🎭 **18 effets** — filtres classiques, **accessoires 3D** (couronne, chapeau, lunettes, oreilles de lapin, visière néon, auréole, yeux de robot), **réalité augmentée** et **effets IA** (portrait flou, vision thermique, pixel art, BD, étincelles). Tout est calculé sur ton PC, gratuitement.
 - 🪄 **Studio IA génératif** — une vraie usine à images, vidéos et GIF **gratuite et 100 % locale** : 17 styles, 24 objets dessinés, palettes dictées par le prompt, aperçu **en direct**, export PNG haute résolution, GIF animé, vidéo WebM et envoi direct en snap. Aucun compte, aucune clé d'API, aucune requête réseau.
-- 🗺️ **Carte des amis** — façon Snap Map : ton **Bitmoji** dessiné en SVG apparaît sur un planisphère vectoriel, avec la position partagée de tes amis. Partage limité dans le temps, **mode fantôme**, et repli par recherche de ville ou clic sur la carte quand la géolocalisation est bloquée.
+- 🗺️ **Carte des amis** — façon Snap Map : ton **Bitmoji** dessiné en SVG apparaît sur un planisphère vectoriel, avec la position partagée de tes amis. **Suivi GPS en temps réel** (tes amis te suivent sans recharger), partage limité dans le temps, **mode fantôme**, recherche de ville qui zoome sur place et repli par clic sur la carte quand la géolocalisation est bloquée.
 - 🧑‍🎨 **Bitmoji maison** — avatar personnalisable (carnation, cheveux, coiffure, tenue, accessoire, expression), dessiné localement, utilisé dans le profil, les amis, les discussions et la carte.
 - ✨ **Stories** — publications visibles 24 h par tes amis, avec la liste des personnes qui les ont vues.
 - 💬 **Discussions** — messages en temps réel, indicateur « écrit… », reçus de lecture, messages éphémères (24 h).
@@ -221,6 +251,28 @@ Un bandeau sous le prompt affiche en direct **ce que le moteur a compris**
 (« Décor : Forêt · Chat · Montagnes · Lune »), et les sujets passent toujours
 devant le décor.
 
+### Les relations entre objets, et « Améliorer mon prompt »
+
+Comme les grands assistants, le studio ne se contente pas de compter les objets :
+il lit **les mots de liaison** pour savoir où les poser.
+
+| Ce que tu écris | Ce que le moteur en déduit |
+| --- | --- |
+| « un chat **sur** des montagnes » | le chat est posé **au-dessus** de la crête, réduit de 10 % pour rester crédible |
+| « un château **derrière** des arbres » | le château est dessiné **avant** les arbres, qui passent devant lui |
+| « un phare **devant** la lune » | le phare est dessiné **après** la lune |
+| « des oiseaux **au-dessus de** la mer » | les oiseaux flottent dans le ciel, au-dessus de l'horizon |
+
+Une relation n'est jamais appliquée à l'objet suivant par erreur : c'est
+toujours l'objet qui suit le mot de liaison qui est déplacé. Le bandeau
+« compris » affiche ces relations (`Chat sur Montagnes`).
+
+Le bouton **« Améliorer mon prompt »**, sous le champ, réécrit une demande
+courte en prompt détaillé — style, lumière, couleurs, composition, ambiance —
+exactement comme le fait un assistant généraliste, mais **hors ligne**. Le
+résultat reste modifiable, et une touche « Annuler » rétablit la saisie
+d'origine.
+
 ### Le rendu, en direct
 - **Aperçu en temps réel** : une boucle `requestAnimationFrame` redessine la scène
   50 à 60 fois par seconde sur un canvas (45–60 i/s mesurés en test).
@@ -236,6 +288,47 @@ Aucune bibliothèque : histogramme 5 bits, **coupe médiane** (median cut) pour
 construire une palette locale par image, quantification, **compression LZW**,
 bloc `NETSCAPE2.0` pour la boucle. Un GIF de 24 images pèse ~850 Ko.
 
+## Des snaps vraiment éphémères — et des reçus de lecture en direct
+
+Deux points sur lesquels Snaap va plus loin que Snapchat.
+
+### 1. La destruction est armée par le serveur, pas par le téléphone
+
+Sur Snapchat, c'est l'application qui efface le snap après la lecture. Si
+l'utilisateur ferme l'app, coupe le réseau ou éteint son téléphone au bon
+moment, le compte à rebours s'arrête avec elle.
+
+Dans Snaap, la durée d'affichage est **enregistrée par le serveur au moment de
+l'ouverture** :
+
+1. l'ami ouvre le snap → `POST /api/snaps/:id/open` ;
+2. le serveur calcule une **échéance absolue** (`deadlineBy`) pour cet
+   utilisateur, avec une petite marge de 1,2 s pour le trajet réseau, et renvoie
+   la durée restante exacte (`remainingMs`) ;
+3. le client affiche un **compte à rebours aligné sur cette échéance serveur**
+   (badge qui passe en rouge dans les deux dernières secondes) ;
+4. un nettoyage périodique côté serveur supprime le snap, son entrée et **son
+   fichier média sur le disque** dès que toutes les échéances sont dépassées —
+   que l'app soit encore ouverte ou non ;
+5. la boîte de réception et l'aperçu de discussion **filtrent les snaps
+   expirés**, même si personne n'a appelé « fermer ».
+
+Test automatisé : snap de 3 s ouvert par un compte, puis **aucun** appel de
+fermeture — au bout de 4,6 s la boîte de réception est vide et le média a
+disparu (`remainingMs = 4200`, `inbox = 0`).
+
+### 2. Un tableau de reçus de lecture pour tous tes snaps
+
+Snapchat n'affiche l'état de lecture qu'**à l'intérieur** d'une conversation.
+Snaap ajoute une carte **Reçus de lecture** en haut de l'onglet *Discussions* :
+
+- chaque snap envoyé, avec le destinataire et son état : **« Pas encore ouvert »**
+  → **« Ouvert »** → **« Tout lu »** ;
+- mise à jour **instantanée** : dès que l'ami ouvre, le serveur diffuse un
+  événement `snap-opened` et la ligne change, sans recharger la page ;
+- une notification discrète « 👀 *Bruno a ouvert ton snap* » ;
+- la carte est repliable pour ne pas encombrer la liste des discussions.
+
 ## Carte des amis et Bitmoji
 
 ### La carte
@@ -245,6 +338,16 @@ requête réseau, aucune clé d'API.
 
 - **Partager sa position** : bouton « Partager ma position » — la position est
   envoyée au serveur local puis visible **uniquement par tes amis**.
+- **Suivi en temps réel** : tant que le partage est actif, la position GPS est
+  réenvoyée en continu (toutes les ~15 s et à chaque déplacement notable). Tes
+  amis **voient ton marqueur bouger sans recharger la page** — vérifié avec deux
+  comptes (Lille → Paris chez l'un, marqueur suivi chez l'autre).
+- **Statut GPS honnête** : sous la barre d'outils, un badge indique l'état réel
+  (« GPS : position exacte », « approximative », « désactivé »). Un simple
+  dépassement de délai du GPS ne coupe plus le suivi ; seul un refus explicite
+  l'arrête.
+- **Chercher une ville** : le champ de recherche place ta position **et zoome sur
+  la ville** (vue centrée, zoom 5,2) — utile quand la géolocalisation est bloquée.
 - **Durée limitée** : 1, 4, 8 ou 24 heures, puis le partage **expire tout seul**.
 - **Mode fantôme** : tu restes sur la carte pour toi, mais tes amis ne te voient plus.
 - **Si la géolocalisation est bloquée** (aperçu intégré, refus du navigateur) :

@@ -255,6 +255,8 @@
       paletteName: promptPalette ? 'prompt' : palette,
       objects,
       objectLabels: window.SnapGenObjects ? window.SnapGenObjects.labels(objects) : [],
+      // Composition lisible : « Chat sur Montagnes », « Château derrière Arbres »
+      relations: window.SnapGenObjects ? window.SnapGenObjects.relations(p) : [],
       prompt: String(prompt || ''),
       seed: hashString(p + '|' + style),
     };
