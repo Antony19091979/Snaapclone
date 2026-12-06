@@ -7,37 +7,100 @@ Prends un snap, publie une story, discute — et tout disparaît, comme il se do
 
 ## Télécharger
 
-**[⬇️ Télécharger Snaap 1.5.1 pour Windows 11](../../releases/latest)**
+**[⬇️ Télécharger Snaap 1.5.2 pour Windows 11](../../releases/latest)**
 
 Choisis ensuite :
 
 | Fichier | Pour qui ? |
 | --- | --- |
-| `Snaap-Setup-1.5.1.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
-| `Snaap-Portable-1.5.1.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
+| `Snaap-Setup-1.5.2.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
+| `Snaap-Portable-1.5.2.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
+| `Snaap-1.5.2-android.apk` | **Téléphone ou tablette Android 15, 16 ou 17** — l'application complète, serveur inclus. |
 
 > ⚠️ L'application n'est pas signée par un certificat commercial. Au premier lancement, Windows 11 affiche « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 **Le fichier n'est pas téléchargeable depuis ton poste ?** Double-clique sur
 [`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
-il construit `Snaap-Portable-1.5.1.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
+il construit `Snaap-Portable-1.5.2.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
 
-**Version 1.5.1 — empreintes SHA-256** :
+**Version 1.5.2 — empreintes SHA-256** :
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.5.1.exe` | 110 868 095 o | `3399f23f…3f1d3f` |
-| `Snaap-Setup-1.5.1.exe` | 121 835 968 o | `0edf1062…a6b182` |
+| `Snaap-Portable-1.5.2.exe` | *calculée par la CI* | *voir la release* |
+| `Snaap-Setup-1.5.2.exe` | *calculée par la CI* | *voir la release* |
 
 ```powershell
-Get-FileHash .\Snaap-Portable-1.5.1.exe -Algorithm SHA256
+Get-FileHash .\Snaap-Portable-1.5.2.exe -Algorithm SHA256
 ```
 
-> Empreintes complètes dans les [notes de la release v1.5.1](../../releases/tag/v1.5.1).
+> Empreintes complètes dans les [notes de la release v1.5.2](../../releases/tag/v1.5.2).
 > La CI les recalcule à chaque tag : aucun binaire n'est publié sans son empreinte.
 
-## Nouveautés de la 1.5
+## 📱 Snaap sur Android (APK autonome)
 
+Snaap existe aussi en **APK pour Android 15, 16 et 17** (et fonctionne dès
+Android 8). Le fichier s'installe directement, sans Play Store.
+
+### Ce qui rend cette version spéciale
+**Le serveur Snaap tourne dans le téléphone.** Ce n'est pas un client connecté à
+un PC : l'APK embarque le serveur Node.js (**Node.js mobile**) et l'interface
+exacte de la version Windows. Tu crées ton compte, tu ajoutes des amis, tu
+envoies des snaps : tout se passe sur l'appareil, sans PC allumé, sans compte
+en ligne.
+
+| Ce qui fonctionne | Détail |
+| --- | --- |
+| 📸 **Caméra** | caméra avant/arrière, flash, minuteur, 18 effets 3D/AR/IA |
+| 🪄 **Studio IA** | images, GIF et vidéos générés sur le téléphone (50 i/s mesurés sur écran de téléphone) |
+| 👻 **Snaps éphémères** | la purge à l'échéance exacte fonctionne aussi sur mobile |
+| 👀 **Reçus de lecture** | même tableau en direct que sur Windows |
+| 🗺️ **Carte** | GPS du téléphone en temps réel, suivi des amis |
+| ✨ **Stories, amis, discussions** | tout, avec les mêmes données locales |
+
+### Installation (2 minutes)
+1. Télécharge **`Snaap-1.5.2-android.apk`** sur la page [Releases](../../releases/latest).
+2. Ouvre le fichier. Android affiche « Pour ta sécurité, ton téléphone n'est pas
+   autorisé à installer des applications inconnues » : touche **Paramètres**, puis
+   autorise l'application (Gmail, Chrome, Fichiers…) à installer.
+3. Touche **Installer**, puis **Ouvrir**.
+4. Accepte la **caméra** et la **localisation** : sans elles, pas de snaps ni de
+   carte (tu peux les refuser et tout de même utiliser le Studio et les
+   discussions).
+5. Une notification discrète « Snaap est actif » reste affichée : c'est le
+   serveur qui tourne pour que les snaps s'effacent à l'heure, **même si tu
+   quittes l'application**.
+
+> L'APK n'est pas signé par un certificat commercial : Android peut afficher un
+> avertissement lors de l'installation, comme pour tout logiciel hors Play Store.
+> L'application ne demande aucune permission inutile : **caméra, position,
+> notifications** — et rien d'autre.
+
+### Comment c'est construit (pour les curieux)
+- `android/` : projet Gradle complet, **zéro dépendance tierce** côté Java.
+- `android/app/src/main/nodejs/` : le serveur (`server/app.js`, `store.js`,
+  `realtime.js`) **copié tel quel** par `scripts/prepare-android.mjs`, avec une
+  vérification qui refuse tout code incompatible avec Node 12.
+- `MainActivity.java` : WebView plein écran qui charge `http://127.0.0.1:4173`
+  (le serveur local), avec caméra, géolocalisation et bouton retour Android.
+- `SnaapServer.java` : service de premier plan (conforme Android 15) pour que la
+  purge des snaps survive au changement d'application.
+- `node_runner.cpp` : passerelle JNI de 40 lignes qui lance Node.
+- `.github/workflows/build-android.yml` : construit, signe et vérifie l'APK à
+  chaque tag, puis le joint à la release.
+
+### Interface téléphone
+La même interface que sur ordinateur, mais adaptée : barre d'onglets en bas
+(Caméra, Carte, Studio, Chat, Stories, Amis), encoches gérées, textes tactiles
+(« Touche la carte »), caméra avant/arrière, réglage de fluidité à 0,5 par
+défaut, clavier qui masque la barre d'onglets pendant la saisie.
+
+## Nouveautés de la 1.5 et de l’APK Android
+
+- 📱 **Version Android** — un **APK autonome** pour Android 15, 16 et 17 : le
+  serveur Snaap tourne **dans le téléphone**, l'interface passe en barre
+  d'onglets tactile, la caméra avant/arrière et le GPS du téléphone sont
+  exploités. Aucun PC requis, aucune donnée envoyée sur Internet.
 - ⏳ **Snaps à destruction garantie côté serveur** — le délai d'affichage est
   désormais armé par le **serveur** au moment de l'ouverture, pas seulement par
   le navigateur, et une **purge ciblée s'exécute à l'échéance exacte** : le

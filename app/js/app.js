@@ -62,7 +62,7 @@
   }
 
   async function init() {
-    $('#auth-version').textContent = 'v1.5.1';
+    $('#auth-version').textContent = 'v1.5.2';
     bindAuth();
     bindFrameGuard();
     bindNavigation();

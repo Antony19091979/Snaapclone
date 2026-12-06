@@ -4,7 +4,7 @@
     "name": "Snaap — serveur local",
     "description": "Serveur Snaap (comptes, snaps, stories, carte) qui tourne sur le téléphone.",
     "minSDK": 26,
-    "maxSDK": 35,
+    "maxSDK": 36,
     "runtime": "nodejs-mobile"
   }
 }

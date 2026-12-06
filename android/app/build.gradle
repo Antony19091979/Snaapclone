@@ -17,8 +17,8 @@ android {
         // futurs installent aussi l'APK (compatibilité ascendante d'Android).
         minSdk 26
         targetSdk 35
-        versionCode 1510
-        versionName '1.5.1'
+        versionCode 1520
+        versionName '1.5.2'
         ndk {
             // Les quatre architectures Android : téléphones récents (arm64),
             // anciens (armv7), et émulateurs (x86_64 / x86).

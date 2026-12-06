@@ -44,7 +44,7 @@ final class NodeBridge {
     static File extractAssets(Context context) throws IOException {
         File root = new File(context.getFilesDir(), "snaap");
         File stamp = new File(root, ".version");
-        String version = "1.5.1";
+        String version = "1.5.2";
         if (stamp.exists() && version.equals(readText(stamp))) {
             return root;
         }
