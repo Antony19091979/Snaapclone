@@ -26,8 +26,8 @@ il construit `Snaap-Portable-1.3.1.exe` directement sur ton PC (voir [`portable/
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.3.1.exe` | voir la page de la version | publiée avec la version |
-| `Snaap-Setup-1.3.1.exe` | voir la page de la version | publiée avec la version |
+| `Snaap-Portable-1.3.1.exe` | 110 830 378 octets | `c676c72fcc1d7f43840f27419319149474e649d7a135b86a393455d199e4c497` |
+| `Snaap-Setup-1.3.1.exe` | 121 800 838 octets | `df86130723b8d1c6cae6a8fefa510a9bce1ac4691e778e94425d85828de73422` |
 
 ```powershell
 Get-FileHash .\Snaap-Portable-1.3.1.exe -Algorithm SHA256
