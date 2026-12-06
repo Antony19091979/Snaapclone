@@ -27,8 +27,9 @@ il construit `Snaap-Portable-1.5.2.exe` directement sur ton PC (voir [`portable/
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.5.2.exe` | *calculée par la CI* | *voir la release* |
-| `Snaap-Setup-1.5.2.exe` | *calculée par la CI* | *voir la release* |
+| `Snaap-Portable-1.5.2.exe` | 110 868 412 o | `fb10fbcf…5e3cdd` |
+| `Snaap-Setup-1.5.2.exe` | 121 839 339 o | `7e89d37d…105b96` |
+| `Snaap-1.5.2-android.apk` | 41 398 153 o | *voir la release (calculée par la CI)* |
 
 ```powershell
 Get-FileHash .\Snaap-Portable-1.5.2.exe -Algorithm SHA256

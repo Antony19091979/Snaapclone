@@ -270,14 +270,10 @@ jobs:
           append_body: true
           body: |
 
-            ### 📱 Version Android (${{ github.ref_name }})
+            ### 📱 Version Android (APK autonome)
 
-            | Fichier | Pour qui ? |
-            |---|---|
-            | **Snaap-*-android.apk** | Téléphone ou tablette **Android 15, 16 ou 17** (compatible aussi avec Android 8 à 14). |
-
-            - Le serveur Snaap tourne **dans l'application** : aucun PC n'est nécessaire.
-            - Installe l'APK : Android demande d'autoriser « Installer des applications inconnues » (normal hors Play Store), puis accepte la caméra et la localisation.
-            - L'APK est signé ; les mises à jour suivantes s'installent par-dessus.
-            - SHA-256 de l'APK : `${{ steps.sha.outputs.sha }}` (${{ steps.sha.outputs.size }} octets)
+            **`Snaap-${{ steps.version.outputs.version || 'android' }}-android.apk`** — pour Android 15, 16 et 17 (et dès Android 8).
+            Le serveur Snaap tourne **dans le téléphone** : aucun PC n'est nécessaire.
+            Installation : ouvre l'APK, autorise « Installer des applications inconnues », puis accepte la caméra et la localisation.
+            SHA-256 : `${{ steps.sha.outputs.sha }}` — ${{ steps.sha.outputs.size }} octets.
 
