@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const assets = path.join(root, 'android/app/src/main/nodejs');
 const appAssets = path.join(assets, 'app');
+const serverAssets = path.join(assets, 'server');
 
 function copyDir(from, to, filter = () => true) {
   fs.mkdirSync(to, { recursive: true });
@@ -24,6 +25,7 @@ function copyDir(from, to, filter = () => true) {
 }
 
 // --- 1. Serveur (le même code que sur PC) --------------------------------
+fs.mkdirSync(serverAssets, { recursive: true });
 for (const file of ['app.js', 'store.js', 'realtime.js']) {
   fs.copyFileSync(path.join(root, 'server', file), path.join(assets, `server/${file}`));
 }
