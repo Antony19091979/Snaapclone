@@ -2540,8 +2540,31 @@ body.studio-only .studio-head p::after {
   .modal-body { padding-bottom: calc(16px + var(--tabbar-h)); }
   .modal-foot { position: sticky; bottom: 0; background: var(--panneau); padding-bottom: calc(10px + var(--sa-b)); }
 
-  /* --- Toasts au-dessus de la barre d'onglets --- */
-  .toast-host { bottom: calc(var(--tabbar-h) + var(--sa-b) + 8px) !important; }
+  /* --- Toasts en HAUT de l'écran sur téléphone ---
+     En bas, ils recouvraient les boutons de validation (création de compte,
+     envoi de message) quand le clavier réduisait la zone visible. En haut,
+     ils ne masquent plus aucun bouton d'action. */
+  .toasts {
+    top: calc(var(--sa-t) + 8px) !important;
+    bottom: auto !important;
+    flex-direction: column !important;
+  }
+  .toast { font-size: 12.5px; padding: 8px 14px; }
+
+  /* --- Écran de connexion sur téléphone ---
+     1. Le clavier recouvre le bas : on ne centre plus le contenu (sinon le
+        haut du formulaire devient inatteignable quand ça déborde), on aligne
+        en haut et on laisse défiler.
+     2. Le bouton de validation reste « collé » en bas de la zone visible :
+        il ne passe plus sous le clavier. */
+  #auth-screen {
+    place-content: start center;
+    padding: calc(var(--sa-t) + 16px) 16px calc(var(--sa-b) + 16px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  #auth-card, .auth-card { padding: 24px 20px 20px; }
+  #auth-submit { position: sticky; bottom: 4px; z-index: 5; }
 
   /* Pas de sélection de texte accidentelle en glissant sur les boutons. */
   .nav-item, .btn, .pill, .icon-btn, .filters button { -webkit-user-select: none; user-select: none; }

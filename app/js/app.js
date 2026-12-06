@@ -446,7 +446,11 @@
     });
     $('#cam-quality').addEventListener('change', (e) => {
       Camera.setQuality(Number(e.target.value));
-      UI.toast('Fluidité : ' + e.target.options[e.target.selectedIndex].text, 'ok');
+      // Le réglage est appliqué immédiatement ; le toast n'apparaît que si la
+      // caméra tourne (sinon il recouvrait les boutons de l'écran de connexion).
+      if (Camera.isRunning()) {
+        UI.toast('Fluidité : ' + e.target.options[e.target.selectedIndex].text, 'ok');
+      }
     });
     $('#cam-device-select').addEventListener('change', async (e) => {
       try {

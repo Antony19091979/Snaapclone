@@ -148,7 +148,10 @@
     const quality = document.querySelector('#cam-quality');
     if (quality) {
       quality.value = '0.5';
-      quality.dispatchEvent(new Event('change'));
+      // Pas d'événement ici : au démarrage, il affichait un toast
+      // « Fluidité : … » par-dessus l'écran de connexion, ce qui masquait le
+      // bouton « Créer mon compte » sur téléphone (toasts empilés en bas).
+      // La valeur est lue directement par la caméra (voir Camera.start).
       const option = quality.querySelector('option[value="0.5"]');
       if (option) option.textContent = 'Équilibrée (recommandé sur téléphone)';
       const heavy = quality.querySelector('option[value="1"]');
@@ -165,8 +168,17 @@
     adaptCameraSettings();
   }
 
+  // Le pied de page annonçait « Windows 11 » même dans l'APK Android.
+  function fixPlatformLabel() {
+    const el = document.querySelector('#auth-platform');
+    if (!el) return;
+    const android = /Android/i.test(navigator.userAgent) || document.body.classList.contains('is-native');
+    el.textContent = android ? 'Android' : 'Windows 11';
+  }
+
   function init() {
     syncViewport();
+    fixPlatformLabel();
     prepareSidebar();
     relabelForPhone();
     watchKeyboard();
