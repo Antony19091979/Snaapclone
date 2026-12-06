@@ -24,6 +24,7 @@
     typingTimer: null,
     typingHideTimer: null,
     studioOnly: false,
+    bitmojiDraft: null,
   };
 
   const AVATAR_COLORS = ['#FFFC00', '#FF6B6B', '#4ECDC4', '#A78BFA', '#F472B6', '#60A5FA', '#FBBF24', '#34D399', '#FB923C', '#38BDF8'];
@@ -56,7 +57,7 @@
   }
 
   async function init() {
-    $('#auth-version').textContent = 'v1.3.1';
+    $('#auth-version').textContent = 'v1.4.0';
     bindAuth();
     bindFrameGuard();
     bindNavigation();
@@ -66,6 +67,7 @@
     bindFriendsView();
     bindSettings();
     bindOverlay();
+    bindMap();
     bindStudio();
 
     API.onEvent(handleRealtime);
@@ -349,6 +351,16 @@
     if (window.Studio) {
       if (view === 'studio') window.Studio.refresh();
       else window.Studio.stopLoop();
+    }
+    // La carte ne se rafraîchit que lorsqu'elle est affichée
+    if (window.MapView) {
+      if (view === 'map') window.MapView.enter();
+      if (window.MapView.state && window.MapView.state.timer) {
+        clearInterval(window.MapView.state.timer);
+        window.MapView.state.timer = setInterval(() => {
+          if (document.querySelector('#view-map.is-active')) window.MapView.draw();
+        }, 1000);
+      }
     }
     // En mode libre, seules les vues locales existent : on revient au studio
     if (state.studioOnly && view !== 'studio') {
@@ -853,6 +865,21 @@
       button.disabled = false;
       button.textContent = 'Envoyer';
     }
+  }
+
+  // ====================================================================
+  // Vue : Carte des amis
+  // ====================================================================
+  function bindMap() {
+    if (!window.MapView) return;
+    window.MapView.init();
+    // Depuis la fiche d'un ami : ouvrir la discussion
+    window.addEventListener('snaap:open-chat', (event) => {
+      const friendId = event.detail && event.detail.friendId;
+      if (!friendId) return;
+      switchView('chats');
+      openChat(friendId);
+    });
   }
 
   // ====================================================================
@@ -1641,26 +1668,95 @@
   // ====================================================================
   // Paramètres / profil
   // ====================================================================
-  function bindSettings() {
-    $('#avatar-colors').innerHTML = AVATAR_COLORS
-      .map((color) => '<button class="swatch" data-color="' + color + '" style="background:' + color + '" aria-label="Couleur ' + color + '"></button>')
-      .join('');
-    $('#avatar-emojis').innerHTML = AVATAR_EMOJIS
-      .map((emoji) => '<button data-emoji="' + emoji + '">' + emoji + '</button>')
-      .join('');
-    for (const button of $$('#avatar-colors .swatch')) {
-      button.addEventListener('click', () => {
-        state.settingsDraft.avatarColor = button.dataset.color;
-        $('#settings-avatar').style.background = button.dataset.color;
-        markSettingsSelection();
-      });
+  // ====================================================================
+  // Bitmoji : éditeur du profil
+  // ====================================================================
+  const BITMOJI_GROUPS = [
+    { host: '#bitmoji-skins', option: 'skins', key: 'skin', type: 'swatch' },
+    { host: '#bitmoji-hairs', option: 'hairs', key: 'hair', type: 'swatch' },
+    { host: '#bitmoji-hairstyles', option: 'hairstyles', key: 'hairstyle', type: 'pill' },
+    { host: '#bitmoji-shirts', option: 'shirts', key: 'shirt', type: 'swatch' },
+    { host: '#bitmoji-accessories', option: 'accessories', key: 'accessory', type: 'pill' },
+    { host: '#bitmoji-moods', option: 'moods', key: 'mood', type: 'pill' },
+  ];
+
+  function openBitmojiEditor() {
+    if (!window.SnapBitmoji) return;
+    const me = API.state.user || {};
+    state.bitmojiDraft = window.SnapBitmoji.normalizeLook(
+      (me.bitmoji && Object.keys(me.bitmoji).length ? me.bitmoji : window.SnapBitmoji.defaultLook(me.username || 'snaap')),
+      (me.id || '') + (me.username || '')
+    );
+    for (const group of BITMOJI_GROUPS) {
+      const host = $(group.host);
+      if (!host) continue;
+      const values = window.SnapBitmoji.OPTIONS[group.option] || [];
+      host.innerHTML = values
+        .map((value) => {
+          const id = typeof value === 'string' ? value : value.id;
+          const label = typeof value === 'string' ? id : value.label;
+          if (group.type === 'swatch') {
+            return '<button type="button" class="bitmoji-swatch" data-value="' + id + '" style="background:' + id + '" aria-label="' + label + '"></button>';
+          }
+          return '<button type="button" class="bitmoji-pill" data-value="' + id + '">' + label + '</button>';
+        })
+        .join('');
+      for (const btn of $$('button', host)) {
+        btn.addEventListener('click', () => {
+          state.bitmojiDraft[group.key] = btn.dataset.value;
+          paintBitmojiEditor();
+        });
+      }
     }
-    for (const button of $$('#avatar-emojis button')) {
-      button.addEventListener('click', () => {
-        state.settingsDraft.emoji = button.dataset.emoji;
-        $('#settings-avatar').textContent = button.dataset.emoji;
-        markSettingsSelection();
-      });
+    paintBitmojiEditor();
+  }
+
+  function paintBitmojiEditor() {
+    if (!state.bitmojiDraft || !window.SnapBitmoji) return;
+    window.SnapBitmoji.render($('#settings-bitmoji'), state.bitmojiDraft, { background: 'transparent' });
+    for (const group of BITMOJI_GROUPS) {
+      const host = $(group.host);
+      if (!host) continue;
+      const value = state.bitmojiDraft[group.key];
+      for (const btn of $$('button', host)) {
+        btn.classList.toggle('is-active', btn.dataset.value === value);
+      }
+    }
+  }
+
+  function randomBitmoji() {
+    if (!window.SnapBitmoji) return;
+    const seed = Math.random().toString(36).slice(2);
+    state.bitmojiDraft = window.SnapBitmoji.defaultLook(seed);
+    paintBitmojiEditor();
+  }
+
+  function bindSettings() {
+    // Les anciens sélecteurs emoji/couleur ne sont plus affichés (le Bitmoji
+    // les remplace) : on ne les remplit que s'ils existent encore.
+    const colorsHost = $('#avatar-colors');
+    if (colorsHost) {
+      colorsHost.innerHTML = AVATAR_COLORS
+        .map((color) => '<button class="swatch" data-color="' + color + '" style="background:' + color + '" aria-label="Couleur ' + color + '"></button>')
+        .join('');
+      for (const button of $$('#avatar-colors .swatch')) {
+        button.addEventListener('click', () => {
+          state.settingsDraft.avatarColor = button.dataset.color;
+          if ($('#settings-avatar')) $('#settings-avatar').style.background = button.dataset.color;
+          markSettingsSelection();
+        });
+      }
+    }
+    const emojisHost = $('#avatar-emojis');
+    if (emojisHost) {
+      emojisHost.innerHTML = AVATAR_EMOJIS.map((emoji) => '<button data-emoji="' + emoji + '">' + emoji + '</button>').join('');
+      for (const button of $$('#avatar-emojis button')) {
+        button.addEventListener('click', () => {
+          state.settingsDraft.emoji = button.dataset.emoji;
+          if ($('#settings-avatar')) $('#settings-avatar').textContent = button.dataset.emoji;
+          markSettingsSelection();
+        });
+      }
     }
     $('#btn-save-profile').addEventListener('click', saveProfile);
     $('#btn-logout').addEventListener('click', logout);
@@ -1676,6 +1772,26 @@
   }
 
   function openSettings() {
+    openBitmojiEditor();
+    const randomBtn = $('#settings-bitmoji-random');
+    if (randomBtn && !randomBtn.dataset.bound) {
+      randomBtn.dataset.bound = '1';
+      randomBtn.addEventListener('click', randomBitmoji);
+    }
+    const editBtn = $('#settings-bitmoji-edit');
+    if (editBtn && !editBtn.dataset.bound) {
+      editBtn.dataset.bound = '1';
+      editBtn.addEventListener('click', () => {
+        const editor = $('#bitmoji-editor');
+        editor.hidden = !editor.hidden;
+        editBtn.textContent = editor.hidden ? 'Personnaliser' : 'Terminer';
+        if (!editor.hidden) editor.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    }
+    // On repart d'un éditeur replié à chaque ouverture
+    const editor = $('#bitmoji-editor');
+    if (editor) editor.hidden = true;
+    if (editBtn) editBtn.textContent = 'Personnaliser';
     const user = API.state.user;
     if (!user) return;
     state.settingsDraft = {
@@ -1686,8 +1802,11 @@
     };
     $('#settings-name').value = user.displayName;
     $('#settings-bio').value = user.bio || '';
-    $('#settings-avatar').textContent = user.emoji;
-    $('#settings-avatar').style.background = user.avatarColor;
+    const legacyAvatar = $('#settings-avatar');
+    if (legacyAvatar) {
+      legacyAvatar.textContent = user.emoji;
+      legacyAvatar.style.background = user.avatarColor;
+    }
     $('#settings-code').textContent = state.friendCode || '—';
     UI.feedback('settings-feedback', '');
     markSettingsSelection();
@@ -1706,6 +1825,7 @@
         bio: $('#settings-bio').value.trim(),
         emoji: state.settingsDraft.emoji,
         avatarColor: state.settingsDraft.avatarColor,
+        bitmoji: state.bitmojiDraft,
       });
       API.state.user = data.user;
       applyMe();

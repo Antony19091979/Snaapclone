@@ -1,4 +1,4 @@
-SNAAP PORTABLE — comment obtenir le fichier Snaap-Portable-1.3.1.exe
+SNAAP PORTABLE — comment obtenir le fichier Snaap-Portable-1.4.0.exe
 ====================================================================
 
 Deux solutions. La première est immédiate, la seconde se fait sur ton PC.
@@ -10,7 +10,7 @@ Le fichier est déjà construit et prêt :
 
     https://github.com/Antony19091979/Snaapclone/releases/latest
 
-Clique sur « Snaap-Portable-1.3.1.exe » (environ 111 Mo).
+Clique sur « Snaap-Portable-1.4.0.exe » (environ 111 Mo).
 
 Windows 11 affichera peut-être « Windows a protégé votre ordinateur »
 car l'application n'est pas signée par un certificat commercial payant :
@@ -22,7 +22,7 @@ Le fichier est vérifiable : son empreinte SHA-256 est
    08ebccc83a6aa3fbb70faa09fa94c2d15016015f8ed986673ea668a6d997cb75
 Pour la contrôler sous Windows : clic droit sur le .exe → Propriétés,
 ou dans PowerShell :
-   Get-FileHash .\Snaap-Portable-1.3.1.exe -Algorithm SHA256
+   Get-FileHash .\Snaap-Portable-1.4.0.exe -Algorithm SHA256
 
 --------------------------------------------------------------------
 2) FABRICATION SUR TON PC (un double-clic)

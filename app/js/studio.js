@@ -95,9 +95,14 @@
     // Première scène pour ne pas arriver sur un écran vide
     $('#studio-prompt').value = IDEAS[0];
     startScene(IDEAS[0], { animate: true });
+    updateDetected(window.SnapGen.analyzePrompt(IDEAS[0]));
   }
 
   function bind() {
+    $('#studio-prompt').addEventListener('input', () => {
+      const info = window.SnapGen.analyzePrompt($('#studio-prompt').value);
+      updateDetected(info);
+    });
     $('#studio-prompt').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
@@ -321,7 +326,12 @@
       startScene(prompt, { animate: $('#studio-motion').value !== 'still' });
       const info = window.SnapGen.analyzePrompt(prompt);
       const label = STYLE_LABELS[info.style] || info.style;
-      window.UI.toast('Scène « ' + label + ' » générée — graine ' + $('#studio-seed').value + '.', 'ok');
+      const objects = (info.objectLabels || []).join(', ');
+      window.UI.toast(
+        'Scène « ' + label + ' » générée' + (objects ? ' avec ' + objects : '') + ' — graine ' + $('#studio-seed').value + '.',
+        'ok'
+      );
+      updateDetected(info);
       addToGallery(prompt, label);
     } catch (error) {
       window.UI.toast('Impossible de générer : ' + (error.message || error), 'err');
@@ -330,6 +340,26 @@
       button.disabled = false;
       state.busy = false;
     }
+  }
+
+  // Petit bandeau : ce que le moteur a compris du prompt
+  function updateDetected(info) {
+    const host = $('#studio-detected');
+    if (!host) return;
+    const labels = (info && info.objectLabels) || [];
+    const styleLabel = info ? STYLE_LABELS[info.style] || info.style : '';
+    const paletteLabel = info && info.paletteName === 'prompt' ? 'couleurs du prompt' : '';
+    if (!labels.length && !paletteLabel) {
+      host.hidden = false;
+      host.innerHTML = '<span class="studio-detected-tag">Décor : ' + styleLabel + '</span>' +
+        '<span class="studio-detected-hint">Ajoute un sujet : « un chat », « une montagne », « la lune »…</span>';
+      return;
+    }
+    host.hidden = false;
+    host.innerHTML =
+      '<span class="studio-detected-tag is-style">Décor : ' + styleLabel + '</span>' +
+      labels.map((l) => '<span class="studio-detected-tag is-obj">' + l + '</span>').join('') +
+      (paletteLabel ? '<span class="studio-detected-tag is-pal">' + paletteLabel + '</span>' : '');
   }
 
   function showLoading(text) {

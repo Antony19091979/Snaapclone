@@ -37,6 +37,14 @@
         <circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.7"/>
         <path d="M12 2.8l1.3 2.4 2.7-.5.5 2.7 2.4 1.3-1.3 2.4 1.3 2.4-2.4 1.3-.5 2.7-2.7-.5L12 21.2l-1.3-2.4-2.7.5-.5-2.7-2.4-1.3L6.4 12 5.1 9.6l2.4-1.3.5-2.7 2.7.5L12 2.8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" opacity=".85"/>
       </symbol>
+      <symbol id="ico-map" viewBox="0 0 24 24">
+        <path d="M9 4.2 3.5 6.4v14L9 18.2l6 2.2 5.5-2.2v-14L15 6.4 9 4.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M9 4.2v14M15 6.4v14" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      </symbol>
+      <symbol id="ico-pin" viewBox="0 0 24 24">
+        <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      </symbol>
       <symbol id="ico-spark" viewBox="0 0 24 24">
         <path d="M12 2.6l2.2 6.1 6.2 2.2-6.2 2.2L12 19.2l-2.2-6.1L3.6 10.9l6.2-2.2L12 2.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
         <path d="M19 16.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4Z" fill="currentColor" opacity=".8"/>
@@ -170,15 +178,15 @@
       </p>
     </div>
 
+    <button type="button" class="auth-studio-link" id="auth-studio-open">
+      <svg class="ico" width="16" height="16" aria-hidden="true"><use href="#ico-spark"/></svg>
+      Essayer le Studio IA sans compte
+    </button>
+
     <p class="auth-legal">
-      <button type="button" class="auth-studio-link" id="auth-studio-open">
-        <svg class="ico" width="15" height="15" aria-hidden="true"><use href="#ico-spark"/></svg>
-        Essayer le Studio IA sans compte
-      </button>
-      <br />
       <a class="auth-duo" href="duo.html">Tester à deux comptes sur le même écran</a>
       <br />
-      Snaap 1.3 <span class="sep">·</span> Windows 11 <span class="sep">·</span> <span id="auth-version"></span>
+      Snaap 1.4 <span class="sep">·</span> Windows 11 <span class="sep">·</span> <span id="auth-version"></span>
     </p>
   </div>
 
@@ -209,6 +217,10 @@
         <button class="nav-item is-active" data-view="camera">
           <svg class="ico nav-ico" width="21" height="21"><use href="#ico-camera"/></svg>
           <span>Appareil photo</span>
+        </button>
+        <button class="nav-item" data-view="map">
+          <svg class="ico nav-ico" width="21" height="21"><use href="#ico-map"/></svg>
+          <span>Carte</span>
         </button>
         <button class="nav-item nav-ia" data-view="studio">
           <svg class="ico nav-ico" width="21" height="21"><use href="#ico-spark"/></svg>
@@ -333,6 +345,102 @@
         </div>
       </section>
 
+      <!-- Vue : Carte des amis (localisation partagée, façon Snap Map) -->
+      <section class="view view-map" id="view-map" aria-label="Carte des amis">
+        <div class="map-stage" id="map-stage">
+          <canvas id="map-canvas" class="map-canvas" aria-label="Carte du monde avec la position de tes amis"></canvas>
+
+          <header class="map-top">
+            <div class="map-search">
+              <svg class="ico" width="16" height="16" aria-hidden="true"><use href="#ico-pin"/></svg>
+              <input type="text" id="map-place" list="map-place-list" placeholder="Chercher une ville : Paris, Lille, Tokyo…" autocomplete="off" />
+              <datalist id="map-place-list"></datalist>
+            </div>
+            <div class="map-actions">
+              <button class="map-btn" id="map-locate" title="Utiliser ma position actuelle">
+                <svg class="ico" width="17" height="17" aria-hidden="true"><use href="#ico-pin"/></svg>
+                <span>Ma position</span>
+              </button>
+              <button class="map-btn" id="map-share" title="Partager ma position avec mes amis">
+                <span class="map-dot"></span>
+                <span id="map-share-label">Partager</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="map-zoom">
+            <button class="map-zoom-btn" id="map-zoom-in" aria-label="Zoomer">+</button>
+            <button class="map-zoom-btn" id="map-zoom-out" aria-label="Dézoomer">−</button>
+          </div>
+
+          <div class="map-hint" id="map-hint">Clique sur la carte pour placer ta position.</div>
+
+          <div class="map-card" id="map-card" hidden>
+            <button class="map-card-close" id="map-card-close" aria-label="Fermer">×</button>
+            <div class="map-card-avatar" id="map-card-avatar"></div>
+            <div class="map-card-meta">
+              <strong id="map-card-name">—</strong>
+              <span id="map-card-place">—</span>
+              <small id="map-card-time">—</small>
+            </div>
+            <div class="map-card-actions">
+              <button class="btn btn-soft btn-sm" id="map-card-chat">Discuter</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="map-side">
+          <section class="map-panel">
+            <header class="map-panel-head">
+              <h3>Mon partage</h3>
+              <span class="map-state" id="map-state">Désactivé</span>
+            </header>
+            <div class="map-me" id="map-me">
+              <div class="map-me-avatar" id="map-me-avatar"></div>
+              <div class="map-me-meta">
+                <strong id="map-me-place">Position non partagée</strong>
+                <small id="map-me-sub">Tes amis ne voient pas où tu es.</small>
+              </div>
+            </div>
+            <label class="map-switch">
+              <input type="checkbox" id="map-ghost" />
+              <span>Mode fantôme (invisible)</span>
+            </label>
+            <div class="map-duration">
+              <label for="map-hours">Durée du partage</label>
+              <select id="map-hours">
+                <option value="1">1 heure</option>
+                <option value="4">4 heures</option>
+                <option value="8" selected>8 heures</option>
+                <option value="24">24 heures</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-block" id="map-share-toggle">Partager ma position</button>
+            <button class="btn btn-ghost btn-block btn-sm" id="map-stop">Arrêter le partage</button>
+          </section>
+
+          <section class="map-panel">
+            <header class="map-panel-head">
+              <h3>Amis sur la carte</h3>
+              <span class="map-count" id="map-count">0</span>
+            </header>
+            <div class="map-friends" id="map-friends">
+              <p class="map-empty">Aucun ami ne partage sa position pour l'instant.</p>
+            </div>
+          </section>
+
+          <section class="map-panel map-legend">
+            <h3>Comment ça marche</h3>
+            <ul>
+              <li>Ta position n'est <strong>jamais</strong> envoyée si tu ne partages pas.</li>
+              <li>Seuls tes <strong>amis</strong> voient ton Bitmoji sur la carte.</li>
+              <li>Le partage <strong>expire tout seul</strong> après la durée choisie.</li>
+              <li>Le <strong>mode fantôme</strong> te rend invisible instantanément.</li>
+            </ul>
+          </section>
+        </aside>
+      </section>
+
       <!-- Vue : Studio IA génératif (gratuit, 100 % local) -->
       <section class="view view-studio" id="view-studio" aria-label="Studio IA génératif">
         <header class="studio-head">
@@ -371,6 +479,7 @@
                 </button>
               </div>
               <div class="studio-suggest" id="studio-suggest"></div>
+              <div class="studio-detected" id="studio-detected" hidden></div>
 
               <div class="studio-options">
                 <div class="studio-field">
@@ -690,10 +799,45 @@
       </header>
       <div class="modal-body">
         <div class="profile-row">
-          <button class="me-avatar big" id="settings-avatar">😎</button>
-          <div class="swatches" id="avatar-colors"></div>
+          <div class="bitmoji-preview" id="settings-bitmoji"></div>
+          <div class="profile-row-copy">
+            <strong>Ton Bitmoji</strong>
+            <small>Il apparaît sur la carte et auprès de tes amis.</small>
+            <div class="profile-row-btns">
+              <button class="btn btn-soft btn-sm" id="settings-bitmoji-random">Surprends-moi</button>
+              <button class="btn btn-ghost btn-sm" id="settings-bitmoji-edit">Personnaliser</button>
+            </div>
+          </div>
         </div>
-        <div class="emoji-grid" id="avatar-emojis"></div>
+
+        <div class="bitmoji-editor" id="bitmoji-editor" hidden>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Carnation</span>
+            <div class="bitmoji-swatches" id="bitmoji-skins"></div>
+          </div>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Cheveux</span>
+            <div class="bitmoji-swatches" id="bitmoji-hairs"></div>
+          </div>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Coiffure</span>
+            <div class="bitmoji-pills" id="bitmoji-hairstyles"></div>
+          </div>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Tenue</span>
+            <div class="bitmoji-swatches" id="bitmoji-shirts"></div>
+          </div>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Accessoire</span>
+            <div class="bitmoji-pills" id="bitmoji-accessories"></div>
+          </div>
+          <div class="bitmoji-group">
+            <span class="bitmoji-label">Expression</span>
+            <div class="bitmoji-pills" id="bitmoji-moods"></div>
+          </div>
+        </div>
+
+
         <label class="field">
           <span>Nom affiché</span>
           <input type="text" id="settings-name" maxlength="32" />
@@ -827,9 +971,13 @@
   <script src="js/ar-engine.js"></script>
   <script src="js/ai-engine.js"></script>
   <script src="js/gif-encoder.js"></script>
+  <script src="js/bitmoji.js"></script>
+  <script src="js/worldmap.js"></script>
+  <script src="js/gen-objects.js"></script>
   <script src="js/generative.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/studio.js"></script>
+  <script src="js/map.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

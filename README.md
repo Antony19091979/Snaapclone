@@ -7,37 +7,39 @@ Prends un snap, publie une story, discute — et tout disparaît, comme il se do
 
 ## Télécharger
 
-**[⬇️ Télécharger Snaap 1.3.1 pour Windows 11](../../releases/latest)**
+**[⬇️ Télécharger Snaap 1.4.0 pour Windows 11](../../releases/latest)**
 
 Choisis ensuite :
 
 | Fichier | Pour qui ? |
 | --- | --- |
-| `Snaap-Setup-1.3.1.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
-| `Snaap-Portable-1.3.1.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
+| `Snaap-Setup-1.4.0.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
+| `Snaap-Portable-1.4.0.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
 
 > ⚠️ L'application n'est pas signée par un certificat commercial. Au premier lancement, Windows 11 affiche « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 **Le fichier n'est pas téléchargeable depuis ton poste ?** Double-clique sur
 [`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
-il construit `Snaap-Portable-1.3.1.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
+il construit `Snaap-Portable-1.4.0.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
 
-**Version 1.3.1 — empreintes SHA-256** :
+**Version 1.4.0 — empreintes SHA-256** :
 
 | Fichier | Taille | SHA-256 |
 | --- | --- | --- |
-| `Snaap-Portable-1.3.1.exe` | 110 830 378 octets | `c676c72fcc1d7f43840f27419319149474e649d7a135b86a393455d199e4c497` |
-| `Snaap-Setup-1.3.1.exe` | 121 800 838 octets | `df86130723b8d1c6cae6a8fefa510a9bce1ac4691e778e94425d85828de73422` |
+| `Snaap-Portable-1.4.0.exe` | voir la page de la version | publiée avec la version |
+| `Snaap-Setup-1.4.0.exe` | voir la page de la version | publiée avec la version |
 
 ```powershell
-Get-FileHash .\Snaap-Portable-1.3.1.exe -Algorithm SHA256
+Get-FileHash .\Snaap-Portable-1.4.0.exe -Algorithm SHA256
 ```
 
 ## Fonctionnalités
 
 - 📸 **Snaps** — aperçu webcam **affiché en direct** dès l'activation, minuteur, flash, légende, durée d'affichage de 3 à 10 s. Le snap s'efface pour toujours une fois ouvert.
 - 🎭 **18 effets** — filtres classiques, **accessoires 3D** (couronne, chapeau, lunettes, oreilles de lapin, visière néon, auréole, yeux de robot), **réalité augmentée** et **effets IA** (portrait flou, vision thermique, pixel art, BD, étincelles). Tout est calculé sur ton PC, gratuitement.
-- 🪄 **Studio IA génératif** — une vraie usine à images, vidéos et GIF **gratuite et 100 % locale** : 16 styles, palettes dictées par le prompt, aperçu **en direct**, export PNG haute résolution, GIF animé, vidéo WebM et envoi direct en snap. Aucun compte, aucune clé d'API, aucune requête réseau.
+- 🪄 **Studio IA génératif** — une vraie usine à images, vidéos et GIF **gratuite et 100 % locale** : 17 styles, 24 objets dessinés, palettes dictées par le prompt, aperçu **en direct**, export PNG haute résolution, GIF animé, vidéo WebM et envoi direct en snap. Aucun compte, aucune clé d'API, aucune requête réseau.
+- 🗺️ **Carte des amis** — façon Snap Map : ton **Bitmoji** dessiné en SVG apparaît sur un planisphère vectoriel, avec la position partagée de tes amis. Partage limité dans le temps, **mode fantôme**, et repli par recherche de ville ou clic sur la carte quand la géolocalisation est bloquée.
+- 🧑‍🎨 **Bitmoji maison** — avatar personnalisable (carnation, cheveux, coiffure, tenue, accessoire, expression), dessiné localement, utilisé dans le profil, les amis, les discussions et la carte.
 - ✨ **Stories** — publications visibles 24 h par tes amis, avec la liste des personnes qui les ont vues.
 - 💬 **Discussions** — messages en temps réel, indicateur « écrit… », reçus de lecture, messages éphémères (24 h).
 - 👥 **Amis** — recherche par pseudo, ajout par code ami (`SNAAP-XXXXXX`), demandes entrantes/sortantes.
@@ -88,9 +90,17 @@ Get-FileHash .\Snaap-Portable-1.3.1.exe -Algorithm SHA256
 | --- | --- |
 | ![Studio pixel art](docs/19-studio-pixel.png) | ![Studio galerie](docs/20-studio-galerie.png) |
 
-| Studio IA — format story (9:16) | |
+| Studio IA — format story (9:16) | Studio IA — objets nommés |
 | --- | --- |
-| ![Studio story](docs/21-studio-story.png) | |
+| ![Studio story](docs/21-studio-story.png) | ![Studio objets](docs/24-studio-objets.png) |
+
+| Carte des amis | Fiche d'un ami |
+| --- | --- |
+| ![Carte des amis](docs/22-carte-amis.png) | ![Fiche ami](docs/25-fiche-ami.png) |
+
+| Mon Bitmoji | |
+| --- | --- |
+| ![Bitmoji](docs/23-bitmoji.png) | |
 
 ## Caméra, effets 3D, réalité augmentée et IA
 
@@ -152,7 +162,7 @@ Aucune bibliothèque externe, aucun envoi de données, aucun compte :
 
 ## Studio IA — des images, des vidéos et des GIF, gratuitement
 
-Le **Studio IA** (nouveau dans la 1.3.0, accessible sans compte depuis la 1.3.1) est un générateur complet qui tourne
+Le **Studio IA** (nouveau dans la 1.3.0, accessible sans compte depuis la 1.3.1, fidèle au prompt depuis la 1.4.0) est un générateur complet qui tourne
 entièrement dans le navigateur ou dans l'application : **aucun serveur, aucune
 clé d'API, aucun compte, 0 €**.
 
@@ -192,6 +202,25 @@ clé d'API, aucun compte, 0 €**.
 - **Application de bureau** (`Snaap-Setup` / `Snaap-Portable`) : aucune de ces
   limitations, la caméra s'ouvre directement.
 
+### Un prompt qui dessine ce qu'il dit
+Le studio ne se contente plus d'un décor : il **détecte les sujets** cités et
+les dessine réellement au premier plan.
+
+| Ce que tu écris | Ce qui apparaît |
+| --- | --- |
+| « un chat » | un chat dessiné, sur un fond de studio dégagé |
+| « la lune et des étoiles » | croissant de lune, ciel étoilé |
+| « un bateau sur la mer » | océan + voilier |
+| « un château dans la forêt » | forêt + château avec tours et drapeaux |
+| « un chat sur une montagne avec la lune » | les trois, correctement superposés |
+
+**24 objets** sont reconnus : lune, soleil, étoiles, nuages, avion, oiseaux,
+montagnes, arbres, palmiers, château, maison, phare, fleurs, ville, bateau,
+poissons, plage, chat, chien, ours, lapin, dragon, cœurs, montgolfière.
+Un bandeau sous le prompt affiche en direct **ce que le moteur a compris**
+(« Décor : Forêt · Chat · Montagnes · Lune »), et les sujets passent toujours
+devant le décor.
+
 ### Le rendu, en direct
 - **Aperçu en temps réel** : une boucle `requestAnimationFrame` redessine la scène
   50 à 60 fois par seconde sur un canvas (45–60 i/s mesurés en test).
@@ -206,6 +235,49 @@ clé d'API, aucun compte, 0 €**.
 Aucune bibliothèque : histogramme 5 bits, **coupe médiane** (median cut) pour
 construire une palette locale par image, quantification, **compression LZW**,
 bloc `NETSCAPE2.0` pour la boucle. Un GIF de 24 images pèse ~850 Ko.
+
+## Carte des amis et Bitmoji
+
+### La carte
+Onglet **Carte** dans la barre latérale. Le fond est un **planisphère vectoriel
+maison** (projection Mercator, côtes adoucies) : aucun serveur de cartes, aucune
+requête réseau, aucune clé d'API.
+
+- **Partager sa position** : bouton « Partager ma position » — la position est
+  envoyée au serveur local puis visible **uniquement par tes amis**.
+- **Durée limitée** : 1, 4, 8 ou 24 heures, puis le partage **expire tout seul**.
+- **Mode fantôme** : tu restes sur la carte pour toi, mais tes amis ne te voient plus.
+- **Si la géolocalisation est bloquée** (aperçu intégré, refus du navigateur) :
+  Snaap le dit clairement et propose deux replis immédiats — **chercher sa ville**
+  (« Carvin », « Lille », « Tokyo »…) ou **cliquer sur la carte**.
+- **Interaction** : molette pour zoomer, glisser pour déplacer, clic sur un ami
+  pour ouvrir sa fiche (position, ancienneté, bouton « Discuter »).
+
+### Le Bitmoji
+Profil → **Ton Bitmoji** → *Personnaliser* :
+
+| Réglage | Choix |
+| --- | --- |
+| Carnation | 6 teintes |
+| Cheveux | 12 couleurs |
+| Coiffure | court, long, bouclé, chignon, afro, rasé |
+| Tenue | 12 couleurs |
+| Accessoire | aucun, lunettes, casquette, bonnet, casque, nœud |
+| Expression | sourire, clin d'œil, rire, cool, surpris |
+
+Le personnage est **dessiné en SVG** (`app/js/bitmoji.js`), donc net à toutes les
+tailles et sans image à télécharger. Il remplace l'emoji dans la barre latérale,
+la liste d'amis, les discussions et sur la carte. Un bouton **« Surprends-moi »**
+génère un look au hasard, et chaque compte sans Bitmoji reçoit automatiquement un
+avatar stable et cohérent.
+
+### Vie privée
+- Aucune position n'est envoyée sans action explicite de ta part.
+- Le serveur ne renvoie à tes amis que les positions **partagées, non fantômes
+  et non expirées**.
+- « Arrêter le partage » supprime immédiatement ta position du serveur.
+- Le Bitmoji ne contient que des identifiants de couleur et de style validés
+  côté serveur : aucun code libre n'est stocké.
 
 ## Mode Duo — deux comptes dans la même fenêtre
 
@@ -262,7 +334,11 @@ app/
   js/camera.js        Webcam, aperçu canvas, capture, diagnostic
   js/ar-engine.js     Moteur maison : suivi du visage, 3D, effets, IA locale
   js/ai-engine.js     Chef d'orchestre IA (local + MediaPipe facultatif)
-  js/generative.js    Moteur génératif : 16 styles, palettes, animation, vidéo
+  js/generative.js    Moteur génératif : 17 styles, palettes, objets, animation
+  js/gen-objects.js   24 objets dessinés (chat, montagne, lune, bateau…)
+  js/bitmoji.js       Avatar SVG personnalisable (Bitmoji maison)
+  js/worldmap.js      Planisphère vectoriel (Mercator, côtes adoucies)
+  js/map.js           Vue Carte : partage de position, fantôme, amis
   js/gif-encoder.js   Encodeur GIF maison (median cut + LZW + boucle)
   js/studio.js        Vue Studio IA : aperçu en direct, exports, galerie
   js/app.js           Logique des vues et des interactions

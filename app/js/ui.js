@@ -14,8 +14,22 @@
       .replace(/'/g, '&#39;');
   }
 
+  // Si l'utilisateur a un Bitmoji, l'avatar est dessiné en SVG ; sinon on
+  // retombe sur l'emoji historique (aucune régression pour les anciens comptes).
+  function bitmojiMarkup(user) {
+    if (!user || !window.SnapBitmoji) return '';
+    if (!user.bitmoji) return '';
+    try {
+      return window.SnapBitmoji.svgMarkup(window.SnapBitmoji.lookOf(user), { background: '#11141c' });
+    } catch {
+      return '';
+    }
+  }
+
   function avatarHtml(user, extraClass = '') {
     if (!user) return '<div class="avatar ' + extraClass + '">🙂</div>';
+    const bm = bitmojiMarkup(user);
+    if (bm) return '<div class="avatar bitmoji-avatar ' + extraClass + '">' + bm + '</div>';
     return (
       '<div class="avatar ' + extraClass + '" style="background:' + escapeHtml(user.avatarColor || '#FFFC00') + '">' +
       escapeHtml(user.emoji || '🙂') +
@@ -25,6 +39,14 @@
 
   function applyAvatar(el, user) {
     if (!el || !user) return;
+    const bm = bitmojiMarkup(user);
+    if (bm) {
+      el.classList.add('bitmoji-avatar');
+      el.innerHTML = bm;
+      el.style.background = '#11141c';
+      return;
+    }
+    el.classList.remove('bitmoji-avatar');
     el.textContent = user.emoji || '🙂';
     el.style.background = user.avatarColor || '#FFFC00';
   }

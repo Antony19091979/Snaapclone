@@ -50,6 +50,34 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ba, bb);
 }
 
+const BITMOJI_SKINS = new Set(['#f7d7bd', '#eec1a2', '#dba57f', '#c58b62', '#a86b45', '#7d4b2c']);
+const BITMOJI_HAIRS = new Set(['#1b1b1f', '#3b2314', '#6b4423', '#a86b32', '#d9a441', '#e8d3a9', '#8e2f2f', '#e05a86', '#5b6ee1', '#7f5af0', '#29b6a3', '#e8e8ea']);
+const BITMOJI_SHIRTS = new Set(['#fffc00', '#ff4d8d', '#4ecdc4', '#a78bfa', '#f472b6', '#60a5fa', '#34d399', '#fb923c', '#f43f5e', '#14b8a6', '#8b5cf6', '#f8fafc']);
+const BITMOJI_HAIRSTYLES = new Set(['court', 'long', 'boucle', 'chignon', 'afro', 'rase']);
+const BITMOJI_ACCESSORIES = new Set(['aucun', 'lunettes', 'casquette', 'bonnet', 'casque', 'noeud']);
+const BITMOJI_MOODS = new Set(['sourire', 'clin', 'rire', 'cool', 'surpris']);
+
+// Un look Bitmoji ne contient que des valeurs connues : jamais de HTML libre.
+function sanitizeBitmoji(input) {
+  if (!input || typeof input !== 'object') return null;
+  const pick = (set, value) => (set.has(String(value)) ? String(value) : undefined);
+  const out = {};
+  const skin = pick(BITMOJI_SKINS, input.skin);
+  const hair = pick(BITMOJI_HAIRS, input.hair);
+  const shirt = pick(BITMOJI_SHIRTS, input.shirt);
+  const hairstyle = pick(BITMOJI_HAIRSTYLES, input.hairstyle);
+  const accessory = pick(BITMOJI_ACCESSORIES, input.accessory);
+  const mood = pick(BITMOJI_MOODS, input.mood);
+  if (skin) out.skin = skin;
+  if (hair) out.hair = hair;
+  if (shirt) out.shirt = shirt;
+  if (hairstyle) out.hairstyle = hairstyle;
+  if (accessory) out.accessory = accessory;
+  if (mood) out.mood = mood;
+  if (input.beard === true) out.beard = true;
+  return Object.keys(out).length ? out : null;
+}
+
 function publicUser(u) {
   if (!u) return null;
   return {
@@ -58,6 +86,7 @@ function publicUser(u) {
     displayName: u.displayName,
     avatarColor: u.avatarColor,
     emoji: u.emoji,
+    bitmoji: u.bitmoji || null,
     bio: u.bio || '',
     createdAt: u.createdAt,
   };
@@ -205,7 +234,7 @@ function createApp({ dataDir, appDir, log = () => {} }) {
   api['GET /api/status'] = async () => ({
     ok: true,
     name: 'Snaap',
-    version: '1.3.1',
+    version: '1.4.0',
     clock: Date.now(),
   });
 
@@ -267,13 +296,14 @@ function createApp({ dataDir, appDir, log = () => {} }) {
 
   api['PATCH /api/me'] = async (ctx) => {
     const { user } = requireUser(ctx.req, ctx.url);
-    const { displayName, bio, emoji, avatarColor } = ctx.body;
+    const { displayName, bio, emoji, avatarColor, bitmoji } = ctx.body;
     if (displayName !== undefined) user.displayName = String(displayName).trim().slice(0, 32) || user.displayName;
     if (bio !== undefined) user.bio = String(bio).slice(0, 140);
     if (emoji !== undefined && EMOJIS.includes(String(emoji))) user.emoji = String(emoji);
     if (avatarColor !== undefined && /^#[0-9a-fA-F]{6}$/.test(String(avatarColor))) {
       user.avatarColor = String(avatarColor);
     }
+    if (bitmoji !== undefined) user.bitmoji = sanitizeBitmoji(bitmoji);
     store.persist('users');
     return { user: publicUser(user), friendCode: friendCode(user) };
   };
@@ -281,6 +311,85 @@ function createApp({ dataDir, appDir, log = () => {} }) {
   api['GET /api/friends'] = async (ctx) => {
     const { user } = requireUser(ctx.req, ctx.url);
     return { ...friendsWithRequests(user), friendCode: friendCode(user) };
+  };
+
+  // ==================================================================
+  // Localisation sur la carte (« Snap Map »)
+  // ==================================================================
+  // Un ami ne voit ma position que si je l'ai partagée ET si nous sommes amis.
+  // Le partage expire automatiquement (8 h par défaut).
+  function publicLocation(loc) {
+    if (!loc) return null;
+    return {
+      lat: loc.lat,
+      lon: loc.lon,
+      label: loc.label || '',
+      place: loc.place || '',
+      accuracy: loc.accuracy || null,
+      updatedAt: loc.updatedAt,
+      expiresAt: loc.expiresAt,
+      ghost: !!loc.ghost,
+    };
+  }
+
+  api['POST /api/location'] = async (ctx) => {
+    const { user } = requireUser(ctx.req, ctx.url);
+    const lat = Number(ctx.body.lat);
+    const lon = Number(ctx.body.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      throw new ApiError(400, 'Position invalide.');
+    }
+    const hours = Math.max(0.25, Math.min(24, Number(ctx.body.hours) || 8));
+    const now = Date.now();
+    let loc = store.locations.find((l) => l.userId === user.id);
+    if (!loc) {
+      loc = { userId: user.id, createdAt: now };
+      store.locations.push(loc);
+    }
+    loc.lat = Math.round(lat * 1e5) / 1e5;
+    loc.lon = Math.round(lon * 1e5) / 1e5;
+    loc.label = String(ctx.body.label || '').slice(0, 80);
+    loc.place = String(ctx.body.place || '').slice(0, 80);
+    loc.accuracy = Number.isFinite(Number(ctx.body.accuracy)) ? Math.round(Number(ctx.body.accuracy)) : null;
+    loc.updatedAt = now;
+    loc.expiresAt = now + hours * 3600 * 1000;
+    loc.ghost = ctx.body.ghost === true;
+    store.persist('locations');
+    broadcast(user.id, { type: 'location-updated', at: now });
+    return { location: publicLocation(loc) };
+  };
+
+  api['GET /api/location'] = async (ctx) => {
+    const { user } = requireUser(ctx.req, ctx.url);
+    const now = Date.now();
+    const mine = store.locations.find((l) => l.userId === user.id) || null;
+    // Amis qui partagent leur position (ni fantôme, ni expirée)
+    const friendIds = store.friendships
+      .filter((f) => f.status === 'accepted' && (f.a === user.id || f.b === user.id))
+      .map((f) => (f.a === user.id ? f.b : f.a));
+    const friends = [];
+    for (const id of friendIds) {
+      const loc = store.locations.find((l) => l.userId === id);
+      if (!loc || loc.ghost || (loc.expiresAt && loc.expiresAt < now)) continue;
+      const friend = store.userById(id);
+      if (!friend) continue;
+      friends.push({ user: publicUser(friend), location: publicLocation(loc) });
+    }
+    friends.sort((a, b) => b.location.updatedAt - a.location.updatedAt);
+    return {
+      me: mine && !(mine.expiresAt && mine.expiresAt < now) ? publicLocation(mine) : null,
+      friends,
+      expiresAt: mine ? mine.expiresAt : null,
+      ghost: !!(mine && mine.ghost),
+    };
+  };
+
+  api['DELETE /api/location'] = async (ctx) => {
+    const { user } = requireUser(ctx.req, ctx.url);
+    store.locations = store.locations.filter((l) => l.userId !== user.id);
+    store.persist('locations');
+    broadcast(user.id, { type: 'location-updated', at: Date.now() });
+    return { ok: true };
   };
 
   api['POST /api/friends/search'] = async (ctx) => {

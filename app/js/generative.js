@@ -188,6 +188,19 @@
     ];
   }
 
+  // Ordre de superposition : le décor d'abord, les personnages devant
+  const OBJECT_ORDER = ['montagne', 'arbre', 'palmier', 'ville', 'chateau', 'maison', 'phare',
+    'plage', 'fleurs', 'nuages', 'etoiles', 'soleil', 'lune', 'avion', 'oiseaux', 'montgolfiere',
+    'bateau', 'poisson', 'dragon', 'ours', 'chien', 'lapin', 'chat', 'coeur'];
+
+  function sortObjects(objects) {
+    return (objects || []).slice().sort((a, b) => {
+      const ia = OBJECT_ORDER.indexOf(a.id);
+      const ib = OBJECT_ORDER.indexOf(b.id);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+  }
+
   function analyzePrompt(prompt) {
     const p = String(prompt || '').toLowerCase();
     let score = 0;
@@ -222,14 +235,26 @@
     if (chosen === 'portrait') palette = 'bonbon';
     if (chosen === 'cristal') palette = 'glace';
     if (chosen === 'marbre') palette = 'nuit';
-    const style = chosen || 'nebuleuse';
+    let style = chosen || 'nebuleuse';
+    // Certains objets imposent naturellement un décor
+    const p2 = String(prompt || '').toLowerCase();
+    if (!chosen) {
+      if (/chat|chien|ours|lapin|dragon|coeur|cœur/.test(p2)) style = 'studio';
+      else if (/montagne|arbre|forêt|foret/.test(p2)) style = 'foret';
+      else if (/lune|étoile|etoile|soleil|nuage|ciel/.test(p2)) style = 'nebuleuse';
+      else if (/plage|mer|océan|ocean|bateau|vague/.test(p2)) style = 'ocean';
+    }
     // Les couleurs explicites du prompt primer sur la palette par défaut
     const promptPalette = paletteFromPrompt(p);
     const finalPalette = promptPalette || PALETTES[palette] || PALETTES.neon;
+    // Objets explicitement demandés (chat, montagne, lune…)
+    const objects = sortObjects(window.SnapGenObjects ? window.SnapGenObjects.detect(p) : []);
     return {
       style,
       palette: finalPalette,
       paletteName: promptPalette ? 'prompt' : palette,
+      objects,
+      objectLabels: window.SnapGenObjects ? window.SnapGenObjects.labels(objects) : [],
       prompt: String(prompt || ''),
       seed: hashString(p + '|' + style),
     };
@@ -1025,6 +1050,44 @@
     },
   };
 
+  // ---- Fond de studio : dégradé doux, parfait derrière un sujet ----
+  ENGINES.studio = {
+    draw(ctx, w, h, t, d) {
+      const p = d.palette;
+      const g = ctx.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.42, Math.max(w, h) * 0.78);
+      g.addColorStop(0, p[3]);
+      g.addColorStop(0.45, mixHex(p[3], p[1], 0.55));
+      g.addColorStop(1, p[0]);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      // halo lumineux derrière le sujet
+      const halo = ctx.createRadialGradient(w * 0.5, h * 0.46, 0, w * 0.5, h * 0.46, Math.min(w, h) * 0.34);
+      halo.addColorStop(0, 'rgba(255,255,255,0.26)');
+      halo.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, w, h);
+      // sol
+      const ground = ctx.createLinearGradient(0, h * 0.7, 0, h);
+      ground.addColorStop(0, 'rgba(0,0,0,0)');
+      ground.addColorStop(1, 'rgba(0,0,0,0.42)');
+      ctx.fillStyle = ground;
+      ctx.fillRect(0, h * 0.7, w, h * 0.3);
+      // fines particules flottantes
+      const rand = mulberry32(d.layoutSeed ^ 0x7c);
+      for (let i = 0; i < 26; i++) {
+        const x = rand() * w;
+        const y = (rand() * h + t * h * 0.06) % h;
+        const r = 0.8 + rand() * 1.8;
+        ctx.globalAlpha = 0.16 + rand() * 0.3;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    },
+  };
+
   // ==================================================================
   // 4. Orchestration d'un rendu
   // ==================================================================
@@ -1088,11 +1151,23 @@
     // Même graine à chaque image → étoiles, immeubles et arbres restent en place
     // et seuls les mouvements liés à « t » animent la scène.
     scene.rand = mulberry32(scene.layoutSeed);
+
+    // 1. décor
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     engine.draw(ctx, w, h, t, scene);
     ctx.restore();
+
+    // 2. objets nommés dans le prompt, dessinés au premier plan
+    const objects = (scene.info && scene.info.objects) || [];
+    if (objects.length && window.SnapGenObjects) {
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      window.SnapGenObjects.drawAll(ctx, w, h, t, objects, scene);
+      ctx.restore();
+    }
   }
 
   // ------------------------------------------------------------------
@@ -1250,6 +1325,7 @@
     recordVideo,
     analyzePrompt,
     paletteFromPrompt,
+    objects: () => (window.SnapGenObjects ? Object.keys(window.SnapGenObjects.OBJECTS) : []),
     styles,
     suggestions,
     ENGINES,
