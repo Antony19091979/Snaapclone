@@ -62,7 +62,7 @@
   }
 
   async function init() {
-    $('#auth-version').textContent = 'v1.5.4';
+    $('#auth-version').textContent = 'v1.5.5';
     bindAuth();
     bindFrameGuard();
     bindNavigation();
@@ -219,6 +219,24 @@
     $('#auth-error').textContent = '';
   }
 
+  // Crée le compte en ligne (même nom, même mot de passe). Ne bloque jamais
+  // l'inscription locale : en cas d'échec, on prévient sans interrompre.
+  async function registerOnlineIfPossible(user, password) {
+    const accounts = window.SnaapAccounts;
+    if (!accounts || !accounts.isConfigured()) return;
+    try {
+      await accounts.register({
+        username: user.username,
+        password: password,
+        displayName: user.displayName,
+        localUser: { id: user.id, username: user.username },
+      });
+      UI.toast('Compte enregistré : connecte-toi partout avec @' + user.username, 'ok');
+    } catch (error) {
+      UI.toast("Compte local créé, mais le compte en ligne n'a pas pu être créé : " + error.message, 'err');
+    }
+  }
+
   async function submitAuth() {
     const username = $('#auth-username').value.trim();
     const password = $('#auth-password').value;
@@ -241,6 +259,12 @@
       const result = await API.post(path, { username, password, displayName });
       API.setSession(result.token, result.user, result.friendCode);
       $('#auth-form').reset();
+      // Compte partagé entre appareils : si un dépôt de comptes est configuré,
+      // on réserve tout de suite le nom en ligne pour pouvoir se connecter
+      // depuis un autre téléphone ou depuis Windows.
+      if (authMode === 'register') {
+        await registerOnlineIfPossible(result.user, password);
+      }
       enterApp(result.user, result.friendCode);
       UI.toast(authMode === 'register' ? 'Bienvenue sur Snaap, @' + result.user.username + ' ! 🎉' : 'Content de te revoir ! 👋', 'ok');
     } catch (error) {
@@ -347,8 +371,16 @@
   }
 
   async function switchView(view) {
+    // Les réglages ne sont pas une « vue » : c'est une fenêtre modale.
+    if (view === 'settings') {
+      openSettings();
+      return;
+    }
     state.view = view;
-    for (const item of $$('.nav-item')) item.classList.toggle('is-active', item.dataset.view === view);
+    for (const item of $$('.nav-item')) {
+      if (item.dataset.view === 'settings') continue;
+      item.classList.toggle('is-active', item.dataset.view === view);
+    }
     for (const section of $$('.view')) section.classList.toggle('is-active', section.id === 'view-' + view);
     if (view !== 'camera') {
       $('#fx-panel').hidden = true;
@@ -1959,8 +1991,151 @@
     $('#settings-code').textContent = state.friendCode || '—';
     UI.feedback('settings-feedback', '');
     markSettingsSelection();
+    syncUI.load();
     UI.openModal('modal-settings');
   }
+
+  // ====================================================================
+  // Synchronisation entre appareils (serveur de comptes)
+  // ====================================================================
+  const syncUI = {
+    loaded: false,
+    bind() {
+      if (this.loaded) return;
+      this.loaded = true;
+      const save = $('#btn-sync-save');
+      if (save) save.addEventListener('click', () => this.saveConfig());
+      const create = $('#btn-sync-create');
+      if (create) create.addEventListener('click', () => this.createOnline());
+      const now = $('#btn-sync-now');
+      if (now) now.addEventListener('click', () => this.syncNow());
+      const login = $('#btn-sync-login');
+      if (login) login.addEventListener('click', () => this.loginOnline());
+    },
+    // Remplit les champs avec la configuration enregistrée sur cet appareil.
+    load() {
+      this.bind();
+      const accounts = window.SnaapAccounts;
+      if (!accounts) return;
+      const config = accounts.loadConfig();
+      const repo = $('#sync-repo');
+      const token = $('#sync-token');
+      if (repo) repo.value = config.repo || '';
+      if (token) token.value = config.token || '';
+      this.refreshSummary();
+    },
+    async refreshSummary() {
+      const accounts = window.SnaapAccounts;
+      const summary = $('#sync-summary');
+      if (!accounts || !summary) return;
+      if (!accounts.isConfigured()) {
+        summary.textContent = 'Pour retrouver ce compte sur un autre téléphone ou sur Windows.';
+        return;
+      }
+      const status = await accounts.status();
+      if (accounts.state.session) {
+        summary.textContent = 'Connecté à « ' + accounts.state.session.username + ' » — compte partagé entre appareils.';
+        const box = $('#sync-box');
+        if (box) box.classList.add('is-ok');
+      } else if (status.configured) {
+        summary.textContent = 'Dépôt prêt : connecte ton compte en ligne pour synchroniser.';
+      } else {
+        summary.textContent = 'Configuration enregistrée, en attente du dépôt.';
+      }
+    },
+    readConfig() {
+      const repoInput = $('#sync-repo');
+      const repo = (repoInput ? repoInput.value : '').trim();
+      const tokenInput = $('#sync-token');
+      const token = (tokenInput ? tokenInput.value : '').trim();
+      if (!/^[^\/\s]+\/[^\/\s]+$/.test(repo)) {
+        UI.feedback('sync-feedback', 'Le dépôt doit être de la forme « ton-compte/snaap-accounts ».', 'err');
+        return null;
+      }
+      return { repo: repo, token: token };
+    },
+    async saveConfig() {
+      const config = this.readConfig();
+      if (!config) return;
+      // Stockage local (filet de sécurité) puis enregistrement sur l'appareil.
+      window.SnaapAccounts.saveConfig(config);
+      try {
+        await window.SnaapAccounts.saveConfigRemote(config);
+        UI.feedback('sync-feedback', 'Configuration enregistrée sur cet appareil.', 'ok');
+      } catch (error) {
+        UI.feedback('sync-feedback', 'Enregistrée dans ce navigateur, mais pas sur l’appareil : ' + error.message, 'err');
+      }
+      this.refreshSummary();
+    },
+    async createOnline() {
+      const config = this.readConfig();
+      if (!config) return;
+      window.SnaapAccounts.saveConfig(config);
+      try { await window.SnaapAccounts.saveConfigRemote(config); } catch { /* déjà en local */ }
+      const user = API.state.user;
+      const passwordInput = $('#sync-password');
+      const password = passwordInput ? passwordInput.value : '';
+      if (!user) return UI.feedback('sync-feedback', 'Connecte-toi à ton compte local d\'abord.', 'err');
+      if (password.length < 4) {
+        return UI.feedback('sync-feedback', 'Saisis ton mot de passe Snaap (au moins 4 caractères).', 'err');
+      }
+      UI.feedback('sync-feedback', 'Création du compte en ligne…');
+      try {
+        await window.SnaapAccounts.register({
+          username: user.username,
+          password: password,
+          displayName: user.displayName,
+          localUser: { id: user.id, username: user.username },
+        });
+        UI.feedback('sync-feedback', 'Compte en ligne créé : connecte-toi avec @' + user.username + ' sur un autre appareil.', 'ok');
+        UI.toast('Compte partagé entre appareils', 'ok');
+        this.refreshSummary();
+      } catch (error) {
+        UI.feedback('sync-feedback', error.message, 'err');
+      }
+    },
+    async loginOnline() {
+      const config = this.readConfig();
+      if (!config) return;
+      window.SnaapAccounts.saveConfig(config);
+      try { await window.SnaapAccounts.saveConfigRemote(config); } catch { /* déjà en local */ }
+      const user = API.state.user;
+      const passwordInput = $('#sync-password');
+      const password = passwordInput ? passwordInput.value : '';
+      if (!user || !password) {
+        return UI.feedback('sync-feedback', 'Saisis le mot de passe de ton compte en ligne.', 'err');
+      }
+      UI.feedback('sync-feedback', 'Connexion au compte en ligne…');
+      try {
+        await window.SnaapAccounts.login({ username: user.username, password: password });
+        UI.feedback('sync-feedback', 'Connecté : lance une synchronisation pour récupérer tes données.', 'ok');
+        this.refreshSummary();
+      } catch (error) {
+        UI.feedback('sync-feedback', error.message, 'err');
+      }
+    },
+    async syncNow() {
+      const session = window.SnaapAccounts && window.SnaapAccounts.state.session;
+      if (!session) {
+        return UI.feedback('sync-feedback', 'Connecte d\'abord ton compte en ligne (bouton juste au-dessus).', 'err');
+      }
+      UI.feedback('sync-feedback', 'Synchronisation…');
+      try {
+        const result = await window.SnaapAccounts.sync();
+        UI.feedback(
+          'sync-feedback',
+          'Synchronisé : ' + (result.snaps || 0) + ' snaps, ' + (result.messages || 0) + ' messages, ' +
+            (result.stories || 0) + ' stories.',
+          'ok'
+        );
+        await refreshFriends({ keepChat: true });
+        await refreshStories();
+        UI.toast('Synchronisation terminée', 'ok');
+      } catch (error) {
+        UI.feedback('sync-feedback', error.message, 'err');
+      }
+    },
+  };
 
   async function saveProfile() {
     const name = $('#settings-name').value.trim();

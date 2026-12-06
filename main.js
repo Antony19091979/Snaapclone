@@ -150,7 +150,7 @@ function buildMenu() {
             dialog.showMessageBox(mainWindow, {
               type: 'info',
               title: 'À propos de Snaap',
-              message: 'Snaap 1.5.4',
+              message: 'Snaap 1.5.5',
               detail:
                 'La messagerie éphémère française.\n\n' +
                 'Snaps, stories et discussions — tes souvenirs disparaissent, pas tes amis. 💛\n\n' +

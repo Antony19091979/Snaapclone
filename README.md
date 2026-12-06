@@ -7,36 +7,29 @@ Prends un snap, publie une story, discute — et tout disparaît, comme il se do
 
 ## Télécharger
 
-**[⬇️ Télécharger Snaap 1.5.4 (Windows 11 + Android)](../../releases/latest)**
+**[⬇️ Télécharger Snaap 1.5.5 (Windows 11 + Android)](../../releases/latest)**
 
 Choisis ensuite :
 
 | Fichier | Pour qui ? |
 | --- | --- |
-| `Snaap-Setup-1.5.4.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
-| `Snaap-Portable-1.5.4.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
-| `Snaap-1.5.4-android.apk` | **Téléphone ou tablette Android 15, 16 ou 17** — l'application complète, serveur inclus. |
+| `Snaap-Setup-1.5.5.exe` | Installation classique (raccourci sur le bureau et dans le menu Démarrer, désinstallation propre). |
+| `Snaap-Portable-1.5.5.exe` | Aucune installation : un seul fichier `.exe` à double-cliquer. |
+| `Snaap-1.5.5-android.apk` | **Téléphone ou tablette Android 15, 16 ou 17** — l'application complète, serveur inclus. |
 
 > ⚠️ L'application n'est pas signée par un certificat commercial. Au premier lancement, Windows 11 affiche « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 **Le fichier n'est pas téléchargeable depuis ton poste ?** Double-clique sur
 [`portable/Fabriquer-Snaap-Portable.bat`](portable/Fabriquer-Snaap-Portable.bat) :
-il construit `Snaap-Portable-1.5.4.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
+il construit `Snaap-Portable-1.5.5.exe` directement sur ton PC (voir [`portable/LISEZMOI.txt`](portable/LISEZMOI.txt)).
 
-**Version 1.5.4 — empreintes SHA-256** :
-
-| Fichier | Taille | SHA-256 |
-| --- | --- | --- |
-| `Snaap-Portable-1.5.4.exe` | 110 856 873 o | `990317f5…c25a17` |
-| `Snaap-Setup-1.5.4.exe` | 121 839 376 o | `838039bf…293faa` |
-| `Snaap-1.5.4-android.apk` | 41 450 396 o | `f3c4ae79…280d3a` |
+**Empreintes SHA-256** : elles figurent dans les
+[notes de chaque release](../../releases/latest). La CI les recalcule à chaque
+tag : aucun binaire n'est publié sans son empreinte.
 
 ```powershell
-Get-FileHash .\Snaap-Portable-1.5.4.exe -Algorithm SHA256
+Get-FileHash .\Snaap-Portable-1.5.5.exe -Algorithm SHA256
 ```
-
-> Empreintes complètes dans les [notes de la release v1.5.4](../../releases/tag/v1.5.4).
-> La CI les recalcule à chaque tag : aucun binaire n'est publié sans son empreinte.
 
 ## 📱 Snaap sur Android (APK autonome)
 
@@ -60,7 +53,7 @@ en ligne.
 | ✨ **Stories, amis, discussions** | tout, avec les mêmes données locales |
 
 ### Installation (2 minutes)
-1. Télécharge **`Snaap-1.5.4-android.apk`** sur la page [Releases](../../releases/latest).
+1. Télécharge **`Snaap-1.5.5-android.apk`** sur la page [Releases](../../releases/latest).
 2. Ouvre le fichier. Android affiche « Pour ta sécurité, ton téléphone n'est pas
    autorisé à installer des applications inconnues » : touche **Paramètres**, puis
    autorise l'application (Gmail, Chrome, Fichiers…) à installer.
@@ -100,7 +93,7 @@ rouvre ce rapport à tout moment.
 - `scripts/release-section.mjs` : les workflows Android et Windows publient
   **chacun leur section** du texte de release, sans s'effacer mutuellement.
 
-### Réparé en 1.5.4 : le démarrage
+### Réparé en 1.5.5 : le démarrage
 Cinq défauts cumulés faisaient se fermer l'application aussitôt ouverte. Ils sont
 tous corrigés et désormais couverts par des contrôles automatiques en CI :
 
@@ -149,6 +142,26 @@ défaut, clavier qui masque la barre d'onglets pendant la saisie.
   statut ne se coupe plus après un déplacement.
 - 🎯 **Filtres et AR mieux alignés** — les accessoires se posent au centre exact
   du visage détecté.
+
+## 📲 Le même compte sur plusieurs appareils (nouveau en 1.5.5)
+
+Un dépôt GitHub privé — gratuit, créé par toi en deux minutes — sert de
+**serveur de comptes** : tu retrouves ton compte sur un autre téléphone ou sur
+Windows, avec tes amis, tes snaps, tes discussions et tes stories.
+
+- 🔑 **Ton mot de passe ne part jamais.** Seul un vérificateur **PBKDF2-SHA256
+  (210 000 tours)** est déposé ; il ne permet pas de remonter au mot de passe.
+- 🔒 **Données chiffrées** dans un coffre **AES-256-GCM** dont la clé dérive du
+  mot de passe. Même quelqu'un qui lirait le dépôt ne verrait rien.
+- 🔄 **Synchronisation à la demande** (bouton dans les Réglages) : la version
+  la plus récente gagne, les suppressions sont mémorisées, et chaque photo
+  n'est envoyée qu'une fois.
+- 🆕 La création du compte en ligne se fait **automatiquement à l'inscription**
+  si le dépôt est configuré — rien d'autre à faire.
+- 🛠️ **Corrigé :** la barre d'onglets du téléphone débordait et rendait les
+  Réglages inaccessibles ; les Réglages ont désormais leur onglet.
+
+Guide pas à pas : **[GUIDE-COMPTES.md](GUIDE-COMPTES.md)**.
 
 ## Fonctionnalités
 

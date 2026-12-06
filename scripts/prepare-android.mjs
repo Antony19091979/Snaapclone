@@ -29,8 +29,10 @@ function copyDir(from, to, filter = () => true) {
 }
 
 // --- 1. Serveur (le même code que sur PC) --------------------------------
+// Tous les modules dont app.js a besoin : en oublier un donne un APK qui
+// démarre puis répond « module introuvable » à la première requête.
 fs.mkdirSync(serverAssets, { recursive: true });
-for (const file of ['app.js', 'store.js', 'realtime.js']) {
+for (const file of ['app.js', 'store.js', 'realtime.js', 'accounts.js', 'account-crypto.js', 'sync.js']) {
   fs.copyFileSync(path.join(root, 'server', file), path.join(assets, `server/${file}`));
 }
 

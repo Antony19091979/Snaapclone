@@ -325,7 +325,13 @@ img, video { max-width: 100%; }
   padding: 18px 14px 12px;
   gap: 16px;
   min-width: 0;
+  /* La liste des sections peut dépasser la hauteur d'un téléphone : elle
+     défile, sinon les derniers accès (Réglages) seraient inatteignables. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
+.sidebar-nav { flex: 0 0 auto; }
+.nav-settings { margin-top: 6px; border-top: 1px solid var(--bordure); padding-top: 10px; border-radius: 0 0 12px 12px; }
 
 .sidebar-head { display: flex; align-items: center; gap: 12px; padding: 0 6px; }
 .me-avatar {
@@ -1165,6 +1171,32 @@ img, video { max-width: 100%; }
 }
 .story-drop.is-over { border-color: var(--jaune); background: rgba(255, 252, 0, 0.05); }
 .story-drop img { border-radius: 12px; max-height: 220px; object-fit: cover; }
+
+/* ==================== SYNCHRONISATION ENTRE APPAREILS ==================== */
+
+.sync-box {
+  margin-top: 14px;
+  border: 1px solid var(--bordure);
+  border-radius: 14px;
+  background: rgba(23, 27, 38, 0.5);
+  padding: 10px 12px;
+}
+.sync-box > summary {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  list-style: none;
+}
+.sync-box > summary::-webkit-details-marker { display: none; }
+.sync-box > summary strong { font-size: 14px; }
+.sync-box > summary small { color: var(--texte-doux); font-size: 12px; }
+.sync-box[open] > summary { margin-bottom: 8px; }
+.sync-body { display: flex; flex-direction: column; gap: 10px; }
+.sync-help { color: var(--texte-doux); font-size: 12px; line-height: 1.5; margin: 0; }
+.sync-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sync-body .field { margin: 0; }
+.sync-box.is-ok { border-color: rgba(52, 211, 153, 0.45); }
 
 /* ============================ TOASTS ============================ */
 
@@ -2484,6 +2516,23 @@ body.studio-only .studio-head p::after {
 
   .nav-item .nav-ico { width: 23px; height: 23px; }
   .nav-item .badge { position: absolute; top: 4px; right: calc(50% - 20px); }
+
+  /* Sept onglets doivent tenir sur 320 px : icônes un peu plus petites et
+     libellés resserrés, sinon « Réglages » est rogné sur les petits écrans. */
+  @media (max-width: 380px) {
+    .nav-item { padding: 6px 1px 5px; }
+    .nav-item .nav-ico { width: 21px; height: 21px; }
+    .nav-item span:not(.nav-ico):not(.badge) { font-size: 9.5px; }
+  }
+
+  /* L'entrée Réglages est un onglet comme les autres dans la barre du bas :
+     la bordure de séparation du bureau n'a plus de sens ici. */
+  .nav-settings {
+    margin-top: 0;
+    border-top: none;
+    padding-top: 7px;
+    border-radius: 12px;
+  }
 
   /* Aucun débordement horizontal, jamais. */
   .view, .main, .app { max-width: 100vw; overflow-x: hidden; }

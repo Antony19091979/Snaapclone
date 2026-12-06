@@ -8,6 +8,8 @@ const path = require('path');
 const crypto = require('crypto');
 
 const { Store, uid } = require('./store');
+const { GitHubAccounts, mountAccountRoutes } = require('./accounts');
+const { exportState, applyState, mergeState, mediaIdsInState } = require('./sync');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -120,7 +122,7 @@ class ApiError extends Error {
   }
 }
 
-function createApp({ dataDir, appDir, log = () => {} }) {
+function createApp({ dataDir, appDir, log = () => {}, accountsConfig = null }) {
   const store = new Store(dataDir);
   store.cleanup();
 
@@ -199,10 +201,15 @@ function createApp({ dataDir, appDir, log = () => {} }) {
     return session;
   }
 
-  function sessionFromRequest(req, url) {
+  function sessionFromRequest(req, url, body) {
     const header = req.headers['authorization'] || '';
     let token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
     if (!token) token = url.searchParams.get('token') || '';
+    // Repli : le jeton peut être transmis dans le corps JSON. Le navigateur
+    // n'envoie pas d'en-tête Authorization sur les requêtes déclenchées par
+    // du code injecté (WebView Android), et le jeton n'apparaît donc pas dans
+    // les journaux réseau du proxy.
+    if (!token && body && typeof body.token === 'string') token = body.token;
     if (!token) return null;
     const session = store.sessions.find((s) => s.token === token);
     if (!session) return null;
@@ -211,8 +218,8 @@ function createApp({ dataDir, appDir, log = () => {} }) {
     return session;
   }
 
-  function requireUser(req, url) {
-    const session = sessionFromRequest(req, url);
+  function requireUser(req, url, body) {
+    const session = sessionFromRequest(req, url, body);
     const user = session ? store.userById(session.userId) : null;
     if (!user) throw new ApiError(401, 'Session expirée. Reconnecte-toi.');
     return { user, session };
@@ -281,13 +288,180 @@ function createApp({ dataDir, appDir, log = () => {} }) {
     return { friends, incoming, outgoing };
   }
 
+  // --- Configuration locale du serveur de comptes -------------------------
+  // Le dépôt et le jeton sont saisis dans les Réglages de l'application, puis
+  // enregistrés sur l'appareil (fichier « accounts-config.json »). Le jeton
+  // n'est donc jamais dans le code ni dans l'historique Git.
+  const accountsConfigPath = path.join(dataDir, 'accounts-config.json');
+  let savedAccountsConfig = null;
+  function readAccountsConfig() {
+    if (savedAccountsConfig) return savedAccountsConfig;
+    try {
+      savedAccountsConfig = JSON.parse(fs.readFileSync(accountsConfigPath, 'utf8'));
+    } catch {
+      savedAccountsConfig = {};
+    }
+    return savedAccountsConfig;
+  }
+  function accountsForRequest() {
+    const saved = readAccountsConfig();
+    if (!saved || !saved.repo) return null;
+    return { repo: saved.repo, token: saved.token || '', branch: saved.branch || 'main' };
+  }
+
   // --- Routes API --------------------------------------------------------
   const api = {};
+
+  // --- Serveur de comptes (synchronisation entre appareils) --------------
+  // Configuré par l'utilisateur dans les réglages : dépôt GitHub privé + jeton.
+  // Sans configuration, les routes répondent « non configuré » et l'application
+  // continue de fonctionner en local, exactement comme avant.
+  let accounts = null;
+  let accountsSignature = '';
+  function currentAccounts() {
+    const config = (typeof accountsConfig === 'function' ? accountsConfig() : accountsConfig) || accountsForRequest();
+    if (!config || !config.repo) return null;
+    const signature = config.repo + '|' + (config.token || '') + '|' + (config.branch || '');
+    if (!accounts || signature !== accountsSignature) {
+      accounts = new GitHubAccounts(config);
+      accountsSignature = signature;
+    }
+    return accounts;
+  }
+  // Synchronisation : l'appareil envoie son état, reçoit l'état fusionné.
+  api['POST /api/sync/now'] = async (ctx) => {
+    const service = currentAccounts();
+    if (!service) {
+      throw new ApiError(503, "Synchronisation non configurée : ajoute ton dépôt de comptes dans les Réglages.");
+    }
+    const body = ctx.body || {};
+    const username = String(body.username || '').toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    if (!username || typeof body.verifier !== 'string') {
+      throw new ApiError(400, 'Identifiants de synchronisation manquants.');
+    }
+    const found = await service.findAccount(username);
+    if (!found) throw new ApiError(401, 'Compte en ligne introuvable.');
+    if (String(found.account.verifier || '') !== body.verifier) {
+      throw new ApiError(401, 'Mot de passe incorrect.');
+    }
+
+    const { user } = requireUser(ctx.req, ctx.url, body);
+    if (String(user.username || '').toLowerCase() !== username) {
+      throw new ApiError(403, "Ce compte en ligne n'est pas celui de cet appareil.");
+    }
+    const local = exportState(store, user.id);
+
+    // 1) Médias manquants envoyés au serveur (une seule fois chacun).
+    const sent = [];
+    for (const mediaId of body.mediaIds || []) {
+      if (typeof mediaId !== 'string') continue;
+      const data = store.readMedia(mediaId);
+      if (!data) continue;
+      const meta = store.mediaMeta(mediaId) || {};
+      await service.writeJson(
+        service.boxPath(username, 'media/' + mediaId.replace(/[^A-Za-z0-9._-]/g, '') + '.json'),
+        { mediaId: mediaId, mime: meta.mime || 'image/jpeg', data: data.toString('base64'), createdAt: Date.now() },
+        null,
+        'Snaap : média synchronisé'
+      );
+      sent.push(mediaId);
+    }
+
+    // 2) Fusion côté serveur de comptes.
+    const box = await service.readBox(username);
+    const merged = mergeState(local, box.state || {});
+    const sha = await service.writeBox(username, merged, box.sha);
+
+    // 3) Application locale de l'état fusionné.
+    applyState(store, merged, user.id);
+    log('Synchronisation : @' + username + ' (' + (merged.snaps || []).length + ' snaps)');
+
+    // Médias cités dans l'état fusionné mais absents de CET appareil : on les
+    // rapatriera juste après (le client s'en charge).
+    const missingMedia = mediaIdsInState(merged).filter((id) => !store.readMedia(id));
+
+    return {
+      ok: true,
+      sha: sha,
+      state: {
+        snaps: (merged.snaps || []).length,
+        messages: (merged.messages || []).length,
+        stories: (merged.stories || []).length,
+        friends: (merged.friendships || []).length,
+      },
+      mediaSent: sent.length,
+      missingMedia: missingMedia,
+      updatedAt: merged.updatedAt,
+    };
+  };
+
+  // Médias : liste de ceux déjà synchronisés (`list=1`) ou téléchargement d'un
+  // média précis (médiaId=…).
+  api['GET /api/sync/media'] = async (ctx) => {
+    const service = currentAccounts();
+    if (!service) throw new ApiError(503, 'Synchronisation non configurée.');
+    const username = String(ctx.url.searchParams.get('username') || '').toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    if (!username) throw new ApiError(400, 'Nom d\'utilisateur manquant.');
+
+    if (ctx.url.searchParams.get('list') === '1') {
+      // `local` : médias de CET appareil ; `known` : ceux déjà déposés dans le
+      // coffre. Le client envoie la différence — et seulement elle.
+      const { user } = requireUser(ctx.req, ctx.url);
+      const local = mediaIdsInState(exportState(store, user.id));
+      const known = [];
+      for (const mediaId of local) {
+        const probe = await service.readJson(service.boxPath(username, 'media/' + mediaId + '.json'));
+        if (probe.data) known.push(mediaId);
+      }
+      return { ok: true, local: local, known: known };
+    }
+
+    const mediaId = String(ctx.url.searchParams.get('mediaId') || '').replace(/[^A-Za-z0-9._-]/g, '');
+    if (!mediaId) throw new ApiError(400, 'Identifiant de média manquant.');
+    const { data } = await service.readJson(service.boxPath(username, 'media/' + mediaId + '.json'));
+    if (!data) throw new ApiError(404, 'Média introuvable.');
+    return { ok: true, mime: data.mime, data: data.data };
+  };
+
+  // Réception d'un média venu d'un autre appareil : on l'écrit sur le disque.
+  api['POST /api/sync/media'] = async (ctx) => {
+    const body = ctx.body || {};
+    const mediaId = String(body.mediaId || '').replace(/[^A-Za-z0-9._-]/g, '');
+    if (!mediaId || typeof body.data !== 'string') throw new ApiError(400, 'Média invalide.');
+    if (!store.readMedia(mediaId)) {
+      const buffer = Buffer.from(body.data, 'base64');
+      store.media.push({ id: mediaId, mime: body.mime || 'image/jpeg', size: buffer.length, createdAt: Date.now() });
+      fs.writeFileSync(store.mediaPath(mediaId), buffer);
+      store.persist('media');
+    }
+    return { ok: true, mediaId: mediaId };
+  };
+
+  mountAccountRoutes(api, {
+    // Résolu à chaque requête : configurer le serveur de comptes ne demande
+    // aucun redémarrage de l'application.
+    getAccounts: currentAccounts,
+    // Configuration saisie dans les Réglages, conservée sur l'appareil.
+    readConfig: function () {
+      const saved = readAccountsConfig();
+      return saved && saved.repo ? saved : null;
+    },
+    writeConfig: function (config) {
+      savedAccountsConfig = config;
+      try {
+        fs.mkdirSync(dataDir, { recursive: true });
+        fs.writeFileSync(accountsConfigPath, JSON.stringify(config, null, 2), { mode: 0o600 });
+      } catch (error) {
+        log('Configuration des comptes non enregistrée : ' + error.message);
+      }
+    },
+    log: log,
+  });
 
   api['GET /api/status'] = async () => ({
     ok: true,
     name: 'Snaap',
-    version: '1.5.4',
+    version: '1.5.5',
     clock: Date.now(),
   });
 
@@ -1048,11 +1222,14 @@ function createApp({ dataDir, appDir, log = () => {} }) {
         res.end(data);
       });
     } catch (error) {
-      const status = error instanceof ApiError ? error.status : 500;
-      if (status === 500) log('Erreur interne : ' + (error && error.stack ? error.stack : error));
+      const known =
+        error instanceof ApiError ||
+        (error && typeof error.status === 'number' && error.status >= 400 && error.status < 600);
+      const status = known ? error.status : 500;
+      if (!known) log('Erreur interne : ' + (error && error.stack ? error.stack : error));
       if (!res.headersSent) {
         res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ error: status === 500 ? 'Erreur interne du serveur.' : error.message }));
+        res.end(JSON.stringify({ error: known ? error.message : 'Erreur interne du serveur.' }));
       } else {
         res.end();
       }

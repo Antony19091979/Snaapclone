@@ -191,6 +191,20 @@
   </div>
 
 
+  <!-- Aperçu intégré : la caméra y est bloquée par le navigateur (rempli par app.js) -->
+  <div class="frame-warning" id="frame-warning" hidden role="status">
+    <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5v.6"/>
+    </svg>
+    <span>
+      <strong>Caméra bloquée dans cet aperçu.</strong>
+      Ouvre Snaap dans un onglet pour filmer et envoyer des snaps.
+      <code id="frame-warning-url" hidden></code>
+    </span>
+    <button class="frame-warning-btn" id="frame-warning-open">Ouvrir dans un onglet</button>
+    <button class="frame-warning-close" id="frame-warning-close" aria-label="Masquer">✕</button>
+  </div>
+
   <div id="app" class="app" hidden>
     <aside class="sidebar">
       <div class="sidebar-head">
@@ -230,6 +244,12 @@
           <svg class="ico nav-ico" width="21" height="21"><use href="#ico-people"/></svg>
           <span>Amis</span>
           <span class="badge" id="badge-requests" hidden>0</span>
+        </button>
+        <!-- Accès aux réglages sur mobile : l'en-tête y est masqué par la
+             mise en page compacte, donc le réglage vit ici. -->
+        <button class="nav-item nav-settings" data-view="settings" aria-label="Réglages">
+          <svg class="nav-ico" width="22" height="22" aria-hidden="true"><use href="#ico-gear"/></svg>
+          <span>Réglages</span>
         </button>
       </nav>
 
@@ -868,6 +888,40 @@
           <button class="btn btn-soft btn-sm" id="btn-copy-code-2">Copier</button>
         </div>
         <p class="form-feedback" id="settings-feedback" aria-live="polite"></p>
+
+        <!-- ===== Synchronisation entre appareils ===== -->
+        <details class="sync-box" id="sync-box">
+          <summary>
+            <strong>Synchronisation entre appareils</strong>
+            <small id="sync-summary">Pour retrouver ce compte sur un autre téléphone ou sur Windows.</small>
+          </summary>
+          <div class="sync-body">
+            <p class="sync-help">
+              Un dépôt GitHub privé sert de serveur de comptes. Ton mot de passe ne
+              quitte jamais l'appareil : seul un vérificateur chiffré y est déposé.
+            </p>
+
+            <label class="field">
+              <span>Dépôt de comptes</span>
+              <input type="text" id="sync-repo" placeholder="ton-compte/snaap-accounts" autocapitalize="off" autocorrect="off" />
+            </label>
+            <label class="field">
+              <span>Jeton d'accès GitHub (droits « Contents : Read and write »)</span>
+              <input type="password" id="sync-token" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" />
+            </label>
+            <div class="sync-actions">
+              <button class="btn btn-soft btn-sm" id="btn-sync-save">Enregistrer la configuration</button>
+              <button class="btn btn-soft btn-sm" id="btn-sync-create">Créer mon compte en ligne</button>
+              <button class="btn btn-primary btn-sm" id="btn-sync-now">Synchroniser maintenant</button>
+            </div>
+            <label class="field">
+              <span>Déjà un compte ailleurs ? Connecte-le ici</span>
+              <input type="password" id="sync-password" placeholder="Ton mot de passe Snaap" autocomplete="current-password" />
+            </label>
+            <button class="btn btn-soft btn-sm" id="btn-sync-login">Me connecter à mon compte en ligne</button>
+            <p class="form-feedback" id="sync-feedback" aria-live="polite"></p>
+          </div>
+        </details>
       </div>
       <footer class="modal-foot split">
         <button class="btn btn-danger-soft" id="btn-logout">Se déconnecter</button>
@@ -994,6 +1048,7 @@
   <script src="js/camera.js"></script>
   <script src="js/studio.js"></script>
   <script src="js/map.js"></script>
+  <script src="js/account-client.js"></script>
   <script src="js/mobile.js"></script>
   <script src="js/app.js"></script>
 </body>
