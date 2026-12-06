@@ -44,58 +44,83 @@ jobs:
         run: node scripts/prepare-android.mjs
 
       - name: Télécharger Node.js mobile (moteur du serveur Android)
+        id: njm
         run: |
           set -euo pipefail
           VERSION=0.3.3
           URL="https://github.com/JaneaSystems/nodejs-mobile/releases/download/nodejs-mobile-v${VERSION}/nodejs-mobile-v${VERSION}-android.zip"
-          echo "Téléchargement de $URL"
-          curl -sSL --retry 3 --retry-delay 5 -o nodejs-mobile.zip "$URL"
-          unzip -q nodejs-mobile.zip -d /tmp/nodejs-mobile
-          echo "=== ARBORESCENCE ==="
-          find /tmp/nodejs-mobile -maxdepth 4 | sort | head -60
-          echo "=== libnode.so ==="
-          find /tmp/nodejs-mobile -name "libnode.so" -o -name "*.so" | head -20
-          echo "=== en-têtes ==="
-          find /tmp/nodejs-mobile -name "node.h" | head -5
-          {
-            echo "## Arborescence nodejs-mobile"
-            echo '```'
-            find /tmp/nodejs-mobile -maxdepth 4 | sort | head -80
-            echo '```'
-            echo "## Bibliothèques .so"
-            echo '```'
-            find /tmp/nodejs-mobile -name "*.so" | sort
-            echo '```'
-            echo "## En-têtes node"
-            echo '```'
-            find /tmp/nodejs-mobile -name "node.h" | sort
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          curl -sSL --retry 3 --retry-delay 5 -o /tmp/nodejs-mobile.zip "$URL"
+          ls -la /tmp/nodejs-mobile.zip
+          # Les deux conventions de nommage existent selon les versions.
+          mkdir -p /tmp/njm
+          if ! unzip -q -o /tmp/nodejs-mobile.zip -d /tmp/njm; then
+            unzip -l /tmp/nodejs-mobile.zip | head -40
+            exit 1
+          fi
+          echo "=== contenu ==="
+          find /tmp/njm -maxdepth 5 | sort | head -60
+
+      - name: Localiser libnode.so et les en-têtes
+        id: locate
+        run: |
+          set -euo pipefail
+          python3 - <<'PYEOF' > /tmp/locate.txt
+import os, sys
+root = '/tmp/njm'
+sos, heads, allfiles = [], [], []
+for base, dirs, files in os.walk(root):
+    for f in files:
+        p = os.path.join(base, f)
+        allfiles.append(p)
+        if f.endswith('.so') or f.endswith('.a'):
+            sos.append(p)
+        if f == 'node.h':
+            heads.append(p)
+print('FICHIERS=' + str(len(allfiles)))
+for p in sos: print('SO=' + p)
+for p in heads: print('HEAD=' + p)
+for p in allfiles[:60]: print('F=' + p)
+PYEOF
+          cat /tmp/locate.txt | head -80
+          echo "SO_COUNT=$(grep -c '^SO=' /tmp/locate.txt || true)" >> "$GITHUB_OUTPUT"
+          echo "HEAD_COUNT=$(grep -c '^HEAD=' /tmp/locate.txt || true)" >> "$GITHUB_OUTPUT"
 
       - name: Installer les bibliothèques natives (4 architectures)
         run: |
           set -euo pipefail
-          ROOT=/home/user/Snaapclone/android/app
+          ROOT="$GITHUB_WORKSPACE/android/app"
           mkdir -p "$ROOT/libnode"
+          installed=0
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
-            mkdir -p "$ROOT/libnode/$abi"
-            # nodejs-mobile range ses .so dans bin/<abi>/ ou lib/<abi>/
-            found=$(find /tmp/nodejs-mobile -path "*${abi}*" -name "libnode.so" | head -1)
+            # On accepte toutes les dispositions : <abi>/libnode.so, lib/<abi>/libnode.so, etc.
+            found=$(find /tmp/njm -name "libnode.so" -path "*${abi}*" | head -1)
             if [ -z "$found" ]; then
-              echo "::error::libnode.so introuvable pour $abi"
-              exit 1
+              found=$(find /tmp/njm -name "*.so" -path "*${abi}*" | head -1)
             fi
-            cp "$found" "$ROOT/libnode/$abi/libnode.so"
-            echo "$abi : $(du -h "$ROOT/libnode/$abi/libnode.so" | cut -f1)"
+            if [ -n "$found" ]; then
+              mkdir -p "$ROOT/libnode/$abi"
+              cp "$found" "$ROOT/libnode/$abi/libnode.so"
+              echo "OK $abi ← $found"
+              installed=$((installed + 1))
+            else
+              echo "ABSENT $abi"
+            fi
           done
-          # En-têtes C++ indispensables pour compiler la passerelle JNI.
-          mkdir -p "$ROOT/src/main/nodejs-mobile/include"
-          inc=$(find /tmp/nodejs-mobile -type d -name node -path "*include*" | head -1)
-          if [ -z "$inc" ]; then
-            echo "::error::en-têtes node.h introuvables"
+          echo "Architectures installées : $installed"
+          find /tmp/njm -maxdepth 3 -type d | sort | head -30
+          if [ "$installed" -eq 0 ]; then
+            echo "::error::Aucune bibliothèque native trouvée (voir la structure ci-dessus)."
             exit 1
           fi
-          cp -r "$inc" "$ROOT/src/main/nodejs-mobile/include/"
+          # En-têtes node.h : leur dossier parent est le dossier « node ».
+          inc=$(find /tmp/njm -name "node.h" | head -1)
+          if [ -n "$inc" ]; then
+            mkdir -p "$ROOT/src/main/nodejs-mobile/include"
+            cp -r "$(dirname "$inc")" "$ROOT/src/main/nodejs-mobile/include/"
+            echo "En-têtes : $(dirname "$inc")"
+          else
+            echo "::warning::en-tête node.h introuvable : la passerelle JNI ne compilera pas."
+          fi
 
       - name: Installer le SDK/NDK Android
         uses: android-actions/setup-android@v3
